@@ -1,1 +1,11 @@
-The project has not yet started.
+Application development has not yet started.
+
+The MVP intent interview is complete. All six decisions are reflected in the
+product requirements and success criteria in `docs/intent.md`.
+
+The local `main` branch tracks `upstream/main` in Ed Donner’s course repository.
+By default, `git push` targets `origin` at `git@github.com:zackyang077/accountable.git`.
+
+Playwright MCP is configured for this project in `.codex/config.toml`.
+Start a new Codex session in this repository and run `/mcp` to see the
+`playwright` server. A browser smoke check opened a test page and read its title.
