@@ -4,6 +4,8 @@ During the documentation reorganization, the final `npm test` run passed 1,367 o
 
 The agent guide links to the [project standards](STANDARDS.md), and reviewers check every change against them.
 
+Deploy now includes a [harness improvement step](IMPROVE.md) after review fixes and before the merge.
+
 The `harness` branch adds `npm run check`, `npm run check:quick` and `npm run format`. The test suite now has 764 backend unit tests, 401 frontend and script unit tests, 212 browser tests and 7 speed tests. The [change plan](changes/harness/plan.md) records the scope of the checks.
 
 On every branch push, the GitHub Actions `check` job scans the full Git history with Gitleaks before installing Node and uv. It then runs `npm run check` with the Ubuntu runner's Google Chrome. If the check fails after Playwright has produced reports, the `playwright-report` artifact contains the available HTML reports under `main/` and `speed/`.
