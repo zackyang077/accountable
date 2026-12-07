@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 
+// const apiKey = "tegasdgasdgasdgasdgadsgasdgasdgewtr";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
