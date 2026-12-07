@@ -1,14 +1,21 @@
 # Accountable
 
-SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help, read `course/for_agents/`
+Read [the product specification](docs/spec.md) first. It describes how Accountable works today.
 
-## Where to find things
+## Working on a change
 
-- `docs/intent.md`: what we're building
-- `docs/TECH_STACK.md`: the stack
-- `docs/STATUS.md`: what's done so far
+Each change has a folder at `docs/changes/<branch name>/`. Its `intent.md` explains the problem and intended outcome. Its `plan.md` describes how to implement and verify the change. When reading change documents, read only the folder for the current Git branch.
 
-Update `docs/STATUS.md` when you finish a piece of work
+When a change affects product behavior, update `docs/spec.md` to describe the result. Update [the project status](docs/STATUS.md) when you finish a piece of work.
+
+## Project references
+
+- [Technology stack](docs/TECH_STACK.md)
+- [Brand guide for UI work](.claude/skills/brand/SKILL.md)
+- [Local setup and project status](docs/STATUS.md)
+- [Review policy](docs/REVIEW.md)
+
+This repository is part of a course by Ed Donner. If the student needs help, read `course/for_agents/`.
 
 ## Testing
 

@@ -1,4 +1,6 @@
-The MVP is built and its automated tests pass. `docs/intent.md` says what it is, `docs/spec.md` has the requirements and design, `docs/TECH_STACK.md` has the stack, and `docs/plan.md` is the build plan that was followed. Stage 6 is complete.
+The sales CRM is built and Stage 6 is complete. The [product specification](spec.md) describes how Accountable works today. The original MVP intent and build plan are archived in `docs/changes/mvp/`. Future changes keep their intent and plan in the folder for their branch, and reviews flag product behavior missing from the spec.
+
+During the documentation reorganization, the final `npm test` run passed 1,367 of 1,368 tests. The [network isolation check](../e2e/security.spec.ts) failed on both runs. A TCP connection to the web port succeeded on this Mac's tunnel interface (`utun6`, `198.18.0.1`). The test servers themselves were listening on `127.0.0.1`. Reachability from another computer remains unverified.
 
 ## Build progress
 
@@ -7,7 +9,7 @@ The MVP is built and its automated tests pass. `docs/intent.md` says what it is,
 - **Phase 3, the API:** done. At the 1,000 contacts, 500 deals and 5,000 activities limit, the dashboard's data arrives in about 22ms against a 200ms limit.
 - **Phase 4, tables and forms:** done.
 - **Phase 5, record pages and timelines:** done.
-- **Phase 6, pipeline:** done. The first board used `@dnd-kit/sortable` and had a 241ms task at the limits, so it now has one draggable and a droppable per column, and slides the cards apart itself. The longest task while dragging into a 240-card column is about 70ms to 180ms, against the project owner's limit of about 250ms. `@dnd-kit/sortable` is gone and the spec says why.
+- **Phase 6, pipeline:** done. The first board used `@dnd-kit/sortable` and had a 241ms task at the limits, so it now has one draggable and a droppable per column, and slides the cards apart itself. The longest task while dragging into a 240-card column is about 70ms to 180ms, against the project owner's limit of about 250ms.
 - **Phase 7, dashboard:** done. It was checked against the mockup at both sizes with sample data, an empty database and data at the limits.
 - **Phase 8, finish the build:** done.
 
@@ -90,9 +92,7 @@ A third review of the `mvp` branch against `main` using `docs/REVIEW.md` found t
 
 ### Nits
 
-Both still open:
-
-1. **Clear search also clears the filter:** with a status or stage filter on, it drops the filter as well as the search, though T7 only mentions the search. A test asserts this for the won list, so it's deliberate, but the spec doesn't say so.
+1. **Clear search also clears the filter:** with a status or stage filter on, it drops the filter as well as the search. This behavior is now documented in T7.
 2. **SQLite handling outside `db.py`:** `crm/timeline.py` works around SQLite returning union columns as text, and the plan keeps SQLite-specific code in `db.py`. It's harmless today.
 
 `npm test` now runs 1,368 tests.
