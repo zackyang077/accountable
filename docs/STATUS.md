@@ -84,6 +84,10 @@ with status 1.
 
 ## Project references
 
+The Week 1 Day 3 intent, specification, implementation plan and review policy
+are in `community_contributions/zackyang077/`. They were merged into this fork’s
+`main` in [pull request #1](https://github.com/zackyang077/accountable/pull/1).
+
 The MVP intent interview is complete. All six decisions are reflected in the
 product requirements and success criteria in `docs/intent.md`.
 
