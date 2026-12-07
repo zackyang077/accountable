@@ -1,4 +1,4 @@
-from backend.tests.conftest import activity, create, edit, state
+from backend.tests.conftest import activity, confirmed_delete, create, edit, state
 
 
 def test_local_midnight_task_groups_late_and_completion(client, clock, deal):
@@ -46,7 +46,7 @@ def test_edit_and_remove_followup_update_feed_and_timeline(client, deal):
     assert after["dashboard"]["tasks"]["today"][0]["id"] == first["id"]
     edit(client, "activities", first["id"], follow_up_date=None)
     assert not state(client)["dashboard"]["tasks"]["today"]
-    assert client.delete(f"/api/activities/{second['id']}").status_code == 204
+    assert confirmed_delete(client, "activities", second["id"]).status_code == 204
     after = state(client)
     assert [e["id"] for e in after["events"] if e["kind"] == "activity"] == [first["id"]]
     assert not any(after["dashboard"]["tasks"].values())

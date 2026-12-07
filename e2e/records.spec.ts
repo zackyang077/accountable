@@ -1,6 +1,32 @@
 import type { Page } from '@playwright/test';
 import { test, expect, section, dialog, row, save, addDeal } from './app';
 
+test('renaming a deal from an older tab preserves a later close and its history', async ({ app, page, context }) => {
+  const name = 'Research workspace';
+  const renamed = 'Research workspace expansion';
+  await page.goto(app.url + '/#/deals');
+  await row(page, name).getByRole('button', { name: 'Edit' }).click();
+  await dialog(page).getByLabel('Name', { exact: true }).fill(renamed);
+
+  const otherTab = await context.newPage();
+  await otherTab.goto(app.url + '/#/deals');
+  await row(otherTab, name).getByRole('button', { name: 'Edit' }).click();
+  await dialog(otherTab).getByLabel('Stage', { exact: true }).selectOption('Lost');
+  await save(otherTab);
+  await page.bringToFront();
+  await save(page);
+
+  await page.reload();
+  await row(page, renamed).getByRole('link', { name: renamed }).click();
+  const details = page.getByRole('main');
+  await expect(details.locator('dt', { hasText: /^Stage$/ }).locator('+ dd')).toHaveText('Lost');
+  await expect(details.locator('dt', { hasText: 'Actual close date' }).locator('+ dd')).toHaveText('Dec 7, 2026');
+  const timeline = page.getByRole('list', { name: 'Timeline' });
+  await expect(timeline.getByText('Moved from New to Lost', { exact: true })).toHaveCount(1);
+  await expect(timeline.getByText('Moved from Lost to New', { exact: true })).toHaveCount(0);
+  await otherTab.close();
+});
+
 async function checkSort(page: Page, table: string, newName: string) {
   const search = page.getByRole('searchbox').or(page.getByLabel(`Search ${table}`, { exact: true }));
   await search.fill(newName.toUpperCase());

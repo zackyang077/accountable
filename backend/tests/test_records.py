@@ -1,6 +1,6 @@
 import pytest
 
-from backend.tests.conftest import activity, create, edit, state
+from backend.tests.conftest import activity, confirmed_delete, create, edit, state
 
 
 def preview(client, kind, record_id):
@@ -66,9 +66,10 @@ def test_all_org_blockers_and_a_link_added_after_preview(client, org, deal):
     edit(client, "contacts", person["id"], organization_id=None)
     assert client.delete(path).json()["detail"]["contacts"] == []
     for row in (sale, extra):
-        assert client.delete(f"/api/deals/{row['id']}").status_code == 204
+        assert confirmed_delete(client, "deals", row["id"]).status_code == 204
     assert not preview(client, "organizations", org)["blocked"]
-    assert client.delete(path).status_code == 204
+    assert client.delete(path).status_code == 409
+    assert confirmed_delete(client, "organizations", org).status_code == 204
 
 
 def test_deleting_owner_removes_only_its_events_and_tasks(client, deal):
@@ -92,8 +93,38 @@ def test_deleting_owner_removes_only_its_events_and_tasks(client, deal):
     assert all(e["contact_id"] != person for e in after["events"])
     impact = preview(client, "deals", sale)
     assert (impact["timeline_count"], impact["follow_up_count"]) == (2, 1)
-    assert client.delete(f"/api/deals/{sale}").status_code == 204
+    assert client.request("DELETE", f"/api/deals/{sale}", json=impact).status_code == 204
     after = state(client)
     assert after["events"] == [untouched]
     assert after["dashboard"]["tasks"]["later"] == [untouched]
     assert [r["id"] for r in after["contacts"]] == [other]
+
+
+def test_stale_confirmation_cannot_delete_a_replacement(client):
+    original = create(client, "contacts", name="Alex")
+    path = f"/api/contacts/{original['id']}"
+    reviewed = preview(client, "contacts", original["id"])
+    assert client.request("DELETE", path, json=reviewed).status_code == 204
+    replacement = create(client, "contacts", name="Alex")
+    assert replacement["id"] != original["id"]
+    assert client.request("DELETE", path, json=reviewed).status_code == 404
+    assert state(client)["contacts"] == [replacement]
+
+
+def test_deletion_rechecks_a_deals_reviewed_values_links_and_timeline(client, org, deal):
+    sale = deal()["id"]
+    path = f"/api/deals/{sale}"
+    reviewed = preview(client, "deals", sale)
+    other = create(client, "organizations", name="New company")
+    person = create(client, "contacts", name="New buyer")
+    edit(client, "deals", sale, organization_id=other["id"], main_contact_id=person["id"])
+    response = client.request("DELETE", path, json=reviewed)
+    assert response.status_code == 409
+    changed = response.json()["detail"]
+    assert changed["organization"] == {"id": other["id"], "name": "New company"}
+    assert changed["main_contact"] == {"id": person["id"], "name": "New buyer"}
+    entry = activity(client, deal_id=sale)
+    reviewed = preview(client, "deals", sale)
+    edit(client, "activities", entry["id"], description="Updated discussion")
+    assert client.request("DELETE", path, json=reviewed).status_code == 409
+    assert confirmed_delete(client, "deals", sale).status_code == 204

@@ -3,7 +3,7 @@ import { ArrowRightLeft, FileText, Mail, Phone, Plus } from 'lucide-react'
 import { request, useData } from '../data'
 import type { TimelineEvent } from '../types'
 import { dateLabel } from '../format'
-import { Actions, Field, Modal, useSave } from './shared'
+import { Actions, changedFields, Field, Modal, useSave } from './shared'
 import { DeleteDialog } from './DeleteDialog'
 
 type Owner = 'contacts' | 'deals'
@@ -20,7 +20,8 @@ function ActivityForm({ owner, id, event, onClose }: { owner: Owner; id: number;
     const body = { type: form.get('type'), description: String(form.get('description')).trim(), follow_up_date: form.get('follow_up_date') || null,
       occurred_at: event && occurrence === initialTime ? event.occurred_at : occurrence,
       contact_id: owner === 'contacts' ? id : null, deal_id: owner === 'deals' ? id : null }
-    void save(() => request('/api/activities' + (event ? '/' + event.id : ''), event ? 'PATCH' : 'POST', body))
+    const changes = event ? changedFields(event, body) : body
+    void save(() => request('/api/activities' + (event ? '/' + event.id : ''), event ? 'PATCH' : 'POST', changes))
   }
   return <Modal title={event ? 'Edit activity' : 'Log activity'} busy={busy} onClose={onClose}>
     <form onSubmit={submit}>

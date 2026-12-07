@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { request, useData } from '../data'
+import { ApiError, request } from '../data'
 import type { DeletionImpact, Kind } from '../types'
 import { Actions, errorText, href, Modal, singular, useSave } from './shared'
 
@@ -7,11 +7,6 @@ type Named = { id: number; name: string }
 export function DeleteDialog({ kind, record, onClose, onDeleted }: {
   kind: Kind | 'activities'; record: Named; onClose: () => void; onDeleted?: () => void
 }) {
-  const { state } = useData()
-  const deal = kind === 'deals' ? state.deals.find(item => item.id === record.id) : undefined
-  const contact = kind === 'contacts' ? state.contacts.find(item => item.id === record.id) : undefined
-  const org = state.organizations.find(item => item.id === (deal ?? contact)?.organization_id)
-  const mainContact = deal && state.contacts.find(item => item.id === deal.main_contact_id)
   const [impact, setImpact] = useState<DeletionImpact>()
   const [loadError, setLoadError] = useState('')
   const [reviewChanged, setReviewChanged] = useState(false)
@@ -26,6 +21,11 @@ export function DeleteDialog({ kind, record, onClose, onDeleted }: {
     return () => { active = false }
   }, [path, attempt])
   function finalCheck(reason: unknown) {
+    if (reason instanceof ApiError && reason.status === 404) {
+      setImpact(undefined)
+      setLoadError(reason.message)
+      return true
+    }
     if (!reason || typeof reason !== 'object' || !('detail' in reason)) return false
     const changed = reason.detail as DeletionImpact | null
     if (!changed || typeof changed.blocked !== 'boolean') return false
@@ -36,19 +36,20 @@ export function DeleteDialog({ kind, record, onClose, onDeleted }: {
   function links(records: Named[], target: Kind) {
     return <ul className="record-link-list">{records.map(row => <li key={row.id}><a href={href(target, row.id)} onClick={onClose}>{row.name}</a></li>)}</ul>
   }
-  const title = impact?.blocked ? 'Linked records' : 'Delete ' + record.name
+  const name = impact?.record.name ?? record.name
+  const title = impact?.blocked ? 'Linked records' : 'Delete ' + name
   return <Modal title={title} onClose={onClose} busy={busy}>
     <form onSubmit={e => { e.preventDefault(); if (impact && !impact.blocked) void save(() => request(path, 'DELETE', impact), finalCheck) }}>
       {reviewChanged && !impact?.blocked && <p role="status">The deletion details changed. Review them before confirming.</p>}
-      {impact?.blocked && <p>To delete <strong>{record.name}</strong>, first reassign or remove these linked records.</p>}
+      {impact?.blocked && <p>To delete <strong>{name}</strong>, first reassign or remove these linked records.</p>}
       {impact && !impact.blocked && <p>Delete this {singular[kind]}? {kind === 'organizations'
         ? 'It has no linked contacts or deals.'
         : 'This removes ' + impact.timeline_count + ' timeline ' + (impact.timeline_count === 1 ? 'entry' : 'entries') + ' and ' +
           impact.follow_up_count + ' ' + (impact.follow_up_count === 1 ? 'follow-up.' : 'follow-ups.')}</p>}
-      {impact && deal && <p className="record-impact-note">Its pipeline card and reporting values will be removed.</p>}
-      {impact && org && <p className="record-impact-note">This {singular[kind]} will be removed from the linked records on{' '}
-        <a href={href('organizations', org.id)} onClick={onClose}>{org.name}</a>
-        {mainContact && <> and <a href={href('contacts', mainContact.id)} onClick={onClose}>{mainContact.name}</a></>}.
+      {impact && kind === 'deals' && <p className="record-impact-note">Its pipeline card and reporting values will be removed.</p>}
+      {impact?.organization && <p className="record-impact-note">This {singular[kind]} will be removed from the linked records on{' '}
+        <a href={href('organizations', impact.organization.id)} onClick={onClose}>{impact.organization.name}</a>
+        {impact.main_contact && <> and <a href={href('contacts', impact.main_contact.id)} onClick={onClose}>{impact.main_contact.name}</a></>}.
       </p>}
       {impact && impact.contacts.length > 0 && <><h3>Linked contacts</h3>{links(impact.contacts, 'contacts')}</>}
       {impact && impact.deals.length > 0 && <><h3>{kind === 'contacts' ? 'Deals that will lose their main contact' : 'Linked deals'}</h3>{links(impact.deals, 'deals')}</>}

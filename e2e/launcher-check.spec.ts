@@ -6,6 +6,11 @@ test('restarting both servers preserves a table the salesperson emptied', async 
   await expect(page.getByRole('heading', {name: 'Dashboard', exact: true})).toBeVisible();
   const health = await page.evaluate(async () => (await fetch('/api/health')).json());
   expect(health).toMatchObject({ status: 'ok' });
+  const proxy = await request.get(app.url + '/api/health', {
+    headers: {Origin: new URL(app.api).origin},
+  });
+  expect(proxy.ok()).toBe(true);
+  expect(proxy.headers()['access-control-allow-origin']).toBeUndefined();
   await clearDeals(request, app.api);
   await page.goto('about:blank');
   await app.stop();

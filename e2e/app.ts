@@ -67,7 +67,7 @@ class LocalApp {
       detached: process.platform !== 'win32',
       env: {
         ...process.env,
-        ACCOUNTABLE_DB: join(this.directory, 'accountable.sqlite3'),
+        ACCOUNTABLE_DB: join(this.directory, 'storage', 'accountable.sqlite3'),
         ACCOUNTABLE_CLOCK_FILE: join(this.directory, 'clock.txt'),
         ACCOUNTABLE_WEB_PORT: String(this.webPort),
         ACCOUNTABLE_API_PORT: String(this.apiPort),

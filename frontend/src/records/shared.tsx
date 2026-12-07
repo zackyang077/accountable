@@ -8,6 +8,15 @@ export const titles = { organizations: 'Organizations', contacts: 'Contacts', de
 export const statuses = ['Lead', 'Qualified', 'Customer'] as const
 export const href = (kind: Kind, id?: number) => '#/' + kind + (id === undefined ? '' : '/' + id)
 
+export function changedFields(original: object, submitted: Record<string, unknown>, edited: Iterable<string> = Object.keys(submitted)) {
+  const before = new Map(Object.entries(original))
+  const changes: Record<string, unknown> = {}
+  for (const field of edited) {
+    if (field in submitted && submitted[field] !== before.get(field)) changes[field] = submitted[field]
+  }
+  return changes
+}
+
 export function Modal({ title, onClose, children, busy = false }: {
   title: string; onClose: () => void; children: ReactNode; busy?: boolean
 }) {

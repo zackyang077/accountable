@@ -21,8 +21,8 @@ def clock(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(tmp_path, monkeypatch, clock):
-    monkeypatch.setenv("ACCOUNTABLE_DB", str(tmp_path / "api.db"))
-    with TestClient(app) as test_client:
+    monkeypatch.setenv("ACCOUNTABLE_DB", str(tmp_path / "storage" / "api.db"))
+    with TestClient(app, base_url="http://127.0.0.1:8000") as test_client:
         with app.state.engine.begin() as conn:
             for table in (activities, stage_history, deals, contacts, organizations):
                 conn.execute(table.delete())
@@ -39,6 +39,13 @@ def edit(client, kind, record_id, **changes):
     response = client.patch(f"/api/{kind}/{record_id}", json=changes)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def confirmed_delete(client, kind, record_id):
+    path = f"/api/{kind}/{record_id}"
+    response = client.get(path + "/deletion")
+    assert response.status_code == 200
+    return client.request("DELETE", path, json=response.json())
 
 
 def state(client):

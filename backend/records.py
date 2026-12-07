@@ -1,7 +1,10 @@
-from fastapi import HTTPException
-from sqlalchemy import func, select
+import hashlib
+import json
 
-from backend.db import activities, contacts, deals, organizations, stage_history
+from fastapi import HTTPException
+from sqlalchemy import select
+
+from backend.db import activities, contacts, deals, insert_record, organizations, stage_history
 from backend.models import Contact, Organization, validated
 
 TABLES = {"contacts": contacts, "organizations": organizations, "deals": deals, "activities": activities}
@@ -27,7 +30,7 @@ def check_link(conn, table, record_id):
 
 def save(conn, table, values, record_id):
     if record_id is None:
-        return conn.execute(table.insert().values(**values)).inserted_primary_key[0]
+        return insert_record(conn, table, **values)
     conn.execute(table.update().where(table.c.id == record_id).values(**values))
     return record_id
 
@@ -49,7 +52,12 @@ def linked(conn, table, column, record_id):
 
 def deletion_impact(conn, kind, record_id):
     row = record(conn, table_for(kind), record_id)
-    impact = {"blocked": False, "contacts": [], "deals": [], "timeline_count": 0, "follow_up_count": 0}
+    impact = {
+        "record": {"id": record_id, "name": row["description"] if kind == "activities" else row["name"]},
+        "blocked": False, "contacts": [], "deals": [], "organization": None, "main_contact": None,
+        "timeline_count": 0, "follow_up_count": 0,
+    }
+    reviewed_records = [row]
     if kind == "organizations":
         impact["contacts"] = linked(conn, contacts, contacts.c.organization_id, record_id)
         impact["deals"] = linked(conn, deals, deals.c.organization_id, record_id)
@@ -58,25 +66,34 @@ def deletion_impact(conn, kind, record_id):
         impact["timeline_count"] = 1
         impact["follow_up_count"] = int(bool(row["follow_up_date"]) and not row["done"])
     else:
+        for field, table in (("organization", organizations), ("main_contact", contacts)):
+            related_id = row.get(field + "_id")
+            if related_id is not None:
+                impact[field] = {"id": related_id, "name": record(conn, table, related_id)["name"]}
         if kind == "contacts":
             impact["deals"] = linked(conn, deals, deals.c.main_contact_id, record_id)
             owner = activities.c.contact_id
         else:
             owner = activities.c.deal_id
-            impact["timeline_count"] = conn.scalar(
-                select(func.count()).select_from(stage_history).where(stage_history.c.deal_id == record_id)
-            )
-        query = select(func.count()).select_from(activities).where(owner == record_id)
-        impact["timeline_count"] += conn.scalar(query)
-        impact["follow_up_count"] = conn.scalar(
-            query.where(activities.c.follow_up_date.is_not(None), activities.c.done.is_(False))
-        )
+            history = list(conn.scalars(
+                select(stage_history.c.id).where(stage_history.c.deal_id == record_id).order_by(stage_history.c.id)
+            ))
+            impact["timeline_count"] = len(history)
+            reviewed_records.extend(history)
+        query = select(activities).where(owner == record_id).order_by(activities.c.id)
+        entries = [dict(entry) for entry in conn.execute(query).mappings()]
+        impact["timeline_count"] += len(entries)
+        impact["follow_up_count"] = sum(1 for entry in entries if entry["follow_up_date"] and not entry["done"])
+        reviewed_records.extend(entries)
+    # Cover record edits and replacements within its timeline even if the
+    # number of rows and outstanding follow-ups happens to stay the same.
+    impact["revision"] = hashlib.sha256(json.dumps(reviewed_records, sort_keys=True).encode()).hexdigest()
     return impact
 
 
 def delete_record(conn, kind, record_id, reviewed_impact=None):
     impact = deletion_impact(conn, kind, record_id)
-    if impact["blocked"] or (reviewed_impact is not None and impact != reviewed_impact):
+    if impact["blocked"] or impact != reviewed_impact:
         raise HTTPException(409, impact)
     table = table_for(kind)
     if kind == "deals":

@@ -30,6 +30,8 @@ export interface AppState {
   }
 }
 export interface DeletionImpact {
+  record: {id: number; name: string}; revision: string;
+  organization: {id: number; name: string} | null; main_contact: {id: number; name: string} | null;
   blocked: boolean; contacts: {id: number; name: string}[]; deals: {id: number; name: string}[];
   timeline_count: number; follow_up_count: number;
 }

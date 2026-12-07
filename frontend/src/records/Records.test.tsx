@@ -29,7 +29,10 @@ const shared = {
   events: [],
 }
 const state = shared as unknown as AppState
-const impact = { blocked: false, contacts: [], deals: [], timeline_count: 0, follow_up_count: 0 }
+const impact = {
+  record: { id: 1, name: 'Aster Works' }, revision: 'a', organization: null, main_contact: null,
+  blocked: false, contacts: [], deals: [], timeline_count: 0, follow_up_count: 0,
+}
 const orgBlockers = { ...impact, blocked: true, contacts: shared.contacts.slice(0, 2), deals: shared.deals.slice(0, 1) }
 const labelValues = (column: number) => screen.getAllByRole('row').slice(1).map(row => within(row).getAllByRole('cell')[column].textContent)
 const heading = (name: string) => within(screen.getByRole('columnheader', { name })).getByRole('button')
@@ -138,6 +141,26 @@ describe('record forms', () => {
     expect(probability.value).toBe('100')
     expect(probability.disabled || probability.readOnly).toBe(true)
   })
+
+  it('does not clear a reassigned main contact when the old option disappears during a rename', async () => {
+    const user = userEvent.setup()
+    const contacts = state.contacts
+    const deals = state.deals
+    const props = { kind: 'deals' as const, recordId: 9, onClose: vi.fn() }
+    const view = render(<RecordForm {...props} />)
+    try {
+      await user.clear(screen.getByLabelText('Name'))
+      await user.type(screen.getByLabelText('Name'), 'Updated print run')
+      state.contacts = contacts.filter(person => person.id !== 1)
+      state.deals = deals.map(deal => deal.id === 9 ? { ...deal, main_contact_id: 2 } : deal)
+      view.rerender(<RecordForm {...props} />)
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      expect(api.request).toHaveBeenCalledWith('/api/deals/9', 'PATCH', { name: 'Updated print run' })
+    } finally {
+      state.contacts = contacts
+      state.deals = deals
+    }
+  })
 })
 
 describe('deletion review', () => {
@@ -158,12 +181,15 @@ describe('deletion review', () => {
 
   it('discloses timeline and follow-up impact and the deals losing their main contact', async () => {
     const user = userEvent.setup()
-    api.request.mockResolvedValueOnce({ ...impact, timeline_count: 3, follow_up_count: 2, deals: [shared.deals[0]] })
+    api.request.mockResolvedValueOnce({
+      ...impact, record: shared.contacts[0], timeline_count: 3, follow_up_count: 2, deals: [shared.deals[0]],
+      organization: { id: 2, name: 'Current company' },
+    })
     render(<RecordsPage kind="contacts" />)
     await user.click(within(screen.getByRole('row', { name: /Zoë Kim/ })).getByRole('button', { name: 'Delete' }))
     const dialog = await screen.findByRole('dialog', { name: 'Delete Zoë Kim' })
     expect(await within(dialog).findByRole('link', { name: 'Print run' })).toBeTruthy()
-    expect(within(dialog).getByRole('link', { name: 'Aster Works' }).getAttribute('href')).toBe('#/organizations/1')
+    expect(within(dialog).getByRole('link', { name: 'Current company' }).getAttribute('href')).toBe('#/organizations/2')
     expect(dialog.textContent).toMatch(/3 timeline entries/)
     expect(dialog.textContent).toMatch(/2 follow-ups/)
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -205,9 +231,7 @@ it('shows stage events read-only and keeps the original occurrence time when edi
     const form = screen.getByRole('dialog', { name: 'Edit activity' })
     await user.clear(within(form).getByLabelText('Follow-up date'))
     await user.click(within(form).getByRole('button', { name: 'Save' }))
-    expect(api.request).toHaveBeenLastCalledWith('/api/activities/91', 'PATCH', expect.objectContaining({
-      follow_up_date: null, occurred_at: '2026-12-06T13:35:27',
-    }))
+    expect(api.request).toHaveBeenLastCalledWith('/api/activities/91', 'PATCH', { follow_up_date: null })
   } finally {
     state.events = oldEvents
   }

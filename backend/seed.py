@@ -11,6 +11,7 @@ from backend.db import (
     contacts,
     deals,
     initialize,
+    insert_record,
     local_now,
     make_engine,
     organizations,
@@ -29,11 +30,10 @@ def insert_examples(conn, now):
         ("Fieldwork Labs", "fieldwork.example", "Technology", "Product research and development team."),
         ("Atlas Works", "atlas.example", "Manufacturing", "Precision tooling and fabrication."),
     ]
+    org_ids = [None]
     for name, domain, industry, notes in company_rows:
-        conn.execute(
-            organizations.insert().values(
-                name=name, website=f"https://{domain}", industry=industry, notes=notes
-            )
+        org_ids.append(
+            insert_record(conn, organizations, name=name, website=f"https://{domain}", industry=industry, notes=notes)
         )
 
     people = [
@@ -45,12 +45,14 @@ def insert_examples(conn, now):
         ("Nora Patel", 6, "Qualified", "Commercial lead"),
         ("Theo Grant", None, "Lead", ""),
     ]
+    contact_ids = [None]
     for i, (name, org, status, job) in enumerate(people, 1):
         email = f"{name.split()[0].lower()}@{company_rows[org - 1][1]}" if org else ""
-        conn.execute(
-            contacts.insert().values(
+        contact_ids.append(
+            insert_record(
+                conn, contacts,
                 name=name,
-                organization_id=org,
+                organization_id=org_ids[org or 0],
                 status=status,
                 job_title=job,
                 phone=f"415-555-01{i:02}",
@@ -76,22 +78,17 @@ def insert_examples(conn, now):
         ("Depot feasibility study", 2, 2, 12000, -66, ["Proposal", "Won"], -66),
     ]
     positions = Counter()
+    deal_ids = [None]
     for name, org, person, dollars, due, history, closed in examples:
         stage = history[-1]
         close = today + timedelta(days=closed) if closed is not None else None
-        deal_id = conn.execute(
-            deals.insert().values(
-                name=name,
-                organization_id=org,
-                main_contact_id=person,
-                value_cents=dollars * 100,
-                probability=PROBABILITIES[stage],
-                stage=stage,
-                position=positions[stage],
-                expected_close_date=(today + timedelta(days=due)).isoformat(),
-                actual_close_date=close.isoformat() if close else None,
-            )
-        ).inserted_primary_key[0]
+        deal_id = insert_record(
+            conn, deals, name=name, organization_id=org_ids[org], main_contact_id=contact_ids[person or 0],
+            value_cents=dollars * 100, probability=PROBABILITIES[stage], stage=stage,
+            position=positions[stage], expected_close_date=(today + timedelta(days=due)).isoformat(),
+            actual_close_date=close.isoformat() if close else None,
+        )
+        deal_ids.append(deal_id)
         positions[stage] += 1
         for i, reached in enumerate(history):
             day = (close or today - timedelta(days=1)) - timedelta(days=(len(history) - i - 1) * 7)
@@ -112,15 +109,11 @@ def insert_examples(conn, now):
         ("Email", None, 7, "Procurement sent their contract comments", None, -1),
     ]
     for i, (kind, person, deal, description, due, occurred) in enumerate(examples):
-        conn.execute(
-            activities.insert().values(
-                type=kind,
-                contact_id=person,
-                deal_id=deal,
-                description=description,
-                occurred_at=datetime.combine(today + timedelta(days=occurred), time(10 + i)).isoformat(),
-                follow_up_date=(today + timedelta(days=due)).isoformat() if due is not None else None,
-            )
+        insert_record(
+            conn, activities, type=kind, contact_id=contact_ids[person or 0], deal_id=deal_ids[deal or 0],
+            description=description,
+            occurred_at=datetime.combine(today + timedelta(days=occurred), time(10 + i)).isoformat(),
+            follow_up_date=(today + timedelta(days=due)).isoformat() if due is not None else None,
         )
 
 

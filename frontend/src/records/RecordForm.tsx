@@ -1,16 +1,18 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { request, useData } from '../data'
 import { PROBABILITY, STAGES, type Deal, type Kind, type Stage } from '../types'
-import { Actions, Field, Modal, singular, statuses, useSave } from './shared'
+import { Actions, changedFields, Field, Modal, singular, statuses, useSave } from './shared'
 
 export function RecordForm({ kind, recordId, initialStage, onClose, onSaved }: {
   kind: Kind; recordId?: number; initialStage?: Stage; onClose: () => void; onSaved?: () => void
 }) {
   const { state } = useData()
-  const current = state[kind].find(item => item.id === recordId)
-  const org = kind === 'organizations' ? state.organizations.find(item => item.id === recordId) : undefined
-  const contact = kind === 'contacts' ? state.contacts.find(item => item.id === recordId) : undefined
-  const deal = kind === 'deals' ? state.deals.find(item => item.id === recordId) : undefined
+  // Keep the opening values as the baseline even if a focus refresh loads another tab's edits.
+  const [original] = useState(() => state[kind].find(item => item.id === recordId))
+  const edited = useRef(new Set<string>())
+  const org = original && 'industry' in original ? original : undefined
+  const contact = original && 'status' in original ? original : undefined
+  const deal = original && 'stage' in original ? original : undefined
   const { save, error, busy, persisted } = useSave(() => { onSaved?.(); onClose() })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -18,7 +20,7 @@ export function RecordForm({ kind, recordId, initialStage, onClose, onSaved }: {
     const value = (key: string) => String(form.get(key) ?? '').trim()
     const id = (key: string) => value(key) ? Number(value(key)) : null
     const name = value('name')
-    let body: object
+    let body: Record<string, unknown>
     if (kind === 'organizations') {
       body = { name, website: value('website'), industry: value('industry'), notes: value('notes') }
     } else if (kind === 'contacts') {
@@ -30,12 +32,16 @@ export function RecordForm({ kind, recordId, initialStage, onClose, onSaved }: {
         probability: value('probability') === '' ? PROBABILITY[stage] : Number(value('probability')),
         value_cents: Math.round(Number(value('value')) * 100), expected_close_date: value('expected_close_date') }
     }
-    void save(() => request('/api/' + kind + (recordId ? '/' + recordId : ''), recordId ? 'PATCH' : 'POST', body))
+    const changes = original ? changedFields(original, body, edited.current) : body
+    void save(() => request('/api/' + kind + (recordId ? '/' + recordId : ''), recordId ? 'PATCH' : 'POST', changes))
   }
   return <Modal title={(recordId ? 'Edit ' : 'Add ') + singular[kind]} onClose={onClose} busy={busy}>
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onChange={event => {
+      const field = event.target.name
+      edited.current.add(field === 'value' ? 'value_cents' : field)
+    }}>
       <fieldset className="record-grid" disabled={busy || persisted}>
-        <Field label="Name" wide><input name="name" required pattern={'.*\\S.*'} autoFocus defaultValue={current?.name} /></Field>
+        <Field label="Name" wide><input name="name" required pattern={'.*\\S.*'} autoFocus defaultValue={original?.name} /></Field>
         {kind === 'organizations' && <>
           <Field label="Website"><input name="website" defaultValue={org?.website} /></Field>
           <Field label="Industry"><input name="industry" defaultValue={org?.industry} /></Field>

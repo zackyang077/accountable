@@ -25,6 +25,17 @@ and start their own servers. `npm run build` checks TypeScript and builds the fr
 
 ## Implementation and verification
 
+### Review fixes · 2026-12-07
+
+- New records receive fresh IDs even after a deletion or sample reset. The API requires the current deletion preview and rechecks the record, its relationships and its timeline before deleting. A test upgraded a database created by the previous branch revision and verified the complete CRM snapshot, including a saved edit.
+- Record and activity forms submit only changed values. A two-tab Chrome test closed a deal as Lost, renamed it from an older form, and verified its close date and stage history after reload. The pipeline test now drops into the visible gap between two cards and checks the saved position.
+- Vite disables cross-origin access to the API proxy. FastAPI checks the loopback hostname and the origin of browser writes, including follow-up completion. Same-origin requests continue to work on custom local ports.
+- Startup protects the local SQLite database and its transaction files. On macOS and Linux the app uses owner-only permissions for its data directory and files. On Windows it sets a user-specific access control list. If you set `ACCOUNTABLE_DB` on Windows, use a private directory or give Accountable a new directory to create.
+
+On macOS, `npm test` passed 38 backend, 22 frontend and 7 Chrome tests. The Windows-specific permissions test is skipped on macOS. The production build passed.
+
+### Original MVP implementation
+
 1. The local launcher, SQLite schema, first-run examples, reset and isolated test
    database are in place. Startup and persistence tests passed, including reopening
    an emptied table.
@@ -54,7 +65,7 @@ also passed three consecutive runs.
 | --- | --- |
 | macOS, Apple Silicon | Clean `npm ci` and `uv sync --frozen` with Node 26.13.1 and Python 3.12.12. Started with offline package managers and external browser requests blocked. Installed Google Chrome 158 rendered all five sections with local fonts and charts. |
 | Linux, Debian Bookworm ARM64 container | Completed the locked npm and uv setup, then disconnected the container from its external network. Verified loopback startup, seeded API data, frontend code, local fonts and chart assets. An edit survived a process restart and `npm run seed` restored the examples. All 28 pytest and 21 Vitest cases passed on Linux. The offline production build succeeded. |
-| Windows | Native setup and startup await a Windows runner. The available Mac has no registered Windows VM. |
+| Windows | The [Windows verification job](../.github/workflows/windows.yml) runs locked setup, the test suites (including offline startup in Chrome), and the build on a native runner. Its workflow passed local syntax validation. A native run is pending. |
 
 Inspected all five sections at 1120 × 800 and 1600 × 980 in Chrome, including
 record detail pages, forms and blocker lists. The monthly line points align with

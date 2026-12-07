@@ -70,6 +70,7 @@
 .stage-values dd {font: 550 11px var(--mono); letter-spacing: -.04em}
 .stage-values div:last-child {color: var(--muted)}
 .stage-cards {
+  --card-gap: 8px;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -77,7 +78,7 @@
   scrollbar-color: #aebfc2 transparent;
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: var(--card-gap);
 }
 .deal-card {
   cursor: grab;
@@ -146,8 +147,10 @@
   .panel.board-summary {padding: 18px; gap: 15px}
   .board-summary .open-metrics {gap: 12px}
 }
-.drop-edge{position:absolute;left:0;right:0;height:50%;pointer-events:none;z-index:1}
-.drop-edge.before{top:0}.drop-edge.after{bottom:0}
+.drop-edge{position:absolute;left:0;right:0;pointer-events:none;z-index:1}
+.drop-edge.before{top:0;bottom:50%}.drop-edge.after{top:50%;bottom:0}
+/* The gap above each following card is also a drop before that card. */
+.deal-card + .deal-card > .drop-edge.before{top:calc(0px - var(--card-gap))}
 .before.over{border-top:3px solid #087d67}.after.over{border-bottom:3px solid #087d67}
 .unavailable .over{border:0}.targeted{box-shadow:inset 0 0 0 2px #098f77}
 .dragging{opacity:.4}.unavailable{opacity:.65}

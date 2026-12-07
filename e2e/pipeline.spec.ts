@@ -5,7 +5,7 @@ import { clearDeals, fixtureDeal } from './deal-fixtures';
 const column = (page: Page, stage: string) => page.getByRole('region', { name: stage, exact: true });
 const card = (page: Page, name: string) => page.locator('[data-deal-id]').filter({ hasText: name });
 
-async function drag(page: Page, from: Locator, target: Locator, fraction: number) {
+async function drag(page: Page, from: Locator, target: Locator, position: number | 'gap above') {
   const handle = from.getByRole('button', { name: /drag/i });
   const source = (await handle.count()) ? handle : from;
   await target.scrollIntoViewIfNeeded();
@@ -13,11 +13,17 @@ async function drag(page: Page, from: Locator, target: Locator, fraction: number
   const a = await source.boundingBox();
   const b = await target.boundingBox();
   if (!a || !b) throw new Error('Cannot locate drag source or target');
+  const targetY = position === 'gap above' ? await target.evaluate(element => {
+    const previous = element.previousElementSibling;
+    const top = element.getBoundingClientRect().top;
+    if (!previous || previous.getBoundingClientRect().bottom >= top) throw new Error('Expected a gap between the cards');
+    return (previous.getBoundingClientRect().bottom + top) / 2;
+  }) : b.y + b.height * position;
   const x = a.x + a.width / 2, y = a.y + a.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 12, y, { steps: 3 });
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height * fraction, { steps: 24 });
+  await page.mouse.move(b.x + b.width / 2, targetY, { steps: 24 });
   await page.mouse.up();
 }
 
@@ -54,7 +60,7 @@ test('real card drops, reordering, closed outcomes and stage history reconcile w
   await order(page, 'New', ['Service plan', anchor]);
   await expect(card(page, anchor)).toContainText('33%');
 
-  await drag(page, card(page, anchor), card(page, last), 0.18);
+  await drag(page, card(page, anchor), card(page, last), 'gap above');
   await order(page, 'Proposal', [first, anchor, last]);
   await expect(card(page, anchor)).toContainText('50%');
   await page.reload();

@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.activities import save_activity
 from backend.dashboard import snapshot
@@ -25,7 +26,18 @@ async def lifespan(app):
         app.state.engine.dispose()
 
 
-app = FastAPI(title="Accountable", lifespan=lifespan)
+async def require_local_write(request: Request):
+    if request.method in {"GET", "HEAD", "OPTIONS"}:
+        return
+    # Browser writes carry origin or fetch metadata. Local CLI clients may omit both.
+    origin = request.headers.get("origin")
+    foreign_origin = origin is not None and origin != str(request.base_url).rstrip("/")
+    if foreign_origin or request.headers.get("sec-fetch-site") in {"same-site", "cross-site"}:
+        raise HTTPException(403, "Open Accountable in its own tab to make changes.")
+
+
+app = FastAPI(title="Accountable", lifespan=lifespan, dependencies=[Depends(require_local_write)])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"], www_redirect=False)
 
 
 @app.get("/api/health")

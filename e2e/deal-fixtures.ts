@@ -6,7 +6,10 @@ export async function clearDeals(request: APIRequestContext, api: string) {
   expect(response.ok()).toBe(true);
   const state = await response.json();
   for (const deal of state.deals) {
-    const deleted = await request.delete(api + '/deals/' + deal.id);
+    const path = api + '/deals/' + deal.id;
+    const preview = await request.get(path + '/deletion');
+    expect(preview.ok()).toBe(true);
+    const deleted = await request.delete(path, {data: await preview.json()});
     expect(deleted.ok(), await deleted.text()).toBe(true);
   }
   return state.organizations[0] as { id: number; name: string };
