@@ -20,8 +20,10 @@ This repository is part of a course by Ed Donner. If the student needs help, rea
 
 ## Testing
 
-Run `npm test` from the project root before calling any work finished, and fix failures until it passes.
+Run `npm run check` from the project root before calling any work finished, and fix failures until it passes. The full check runs Prettier, ESLint, Ruff, ty, Gitleaks and `npm test`. ESLint and Ruff enforce a maximum cyclomatic complexity of 15 per function. Both unit suites enforce at least 80% coverage.
 
-It runs the type check, the backend unit tests (pytest), the frontend unit tests (Vitest) and the end-to-end tests (Playwright), ends with a summary, and exits with an error if any of them failed. It takes about two minutes on 10 cores, and uses its own temporary databases. It picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
+`npm test` runs the frontend TypeScript check, the backend unit tests (pytest), the frontend unit tests (Vitest) and the end-to-end tests (Playwright). It ends with a summary and exits with an error if any layer fails. It uses its own temporary databases and picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
+
+Use `npm run check:quick` while editing to run the same checks and coverage thresholds with the Playwright suites omitted. Use `npm run format` to apply Prettier and Ruff formatting. Install the Gitleaks CLI (v8.19 or newer) on your PATH for either check command.
 
 Pytest and Playwright refuse to start on their own, because `npm test` is what sets up those databases.

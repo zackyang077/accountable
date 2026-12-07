@@ -8,6 +8,7 @@
 // in every worker: a path made there would differ between the servers and the resets.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { availableParallelism, tmpdir, totalmem } from "node:os";
 import path from "node:path";
 
@@ -19,16 +20,19 @@ setup();
 
 const startedAt = performance.now();
 
+const unitOnly = process.argv.includes("--unit");
 let workers;
-try {
-  workers = chooseWorkers({
-    cores: availableParallelism(),
-    memoryGb: totalmem() / 2 ** 30,
-    requested: process.env.ACCOUNTABLE_TEST_WORKERS,
-  });
-} catch (error) {
-  console.error(error.message);
-  process.exit(1);
+if (!unitOnly) {
+  try {
+    workers = chooseWorkers({
+      cores: availableParallelism(),
+      memoryGb: totalmem() / 2 ** 30,
+      requested: process.env.ACCOUNTABLE_TEST_WORKERS,
+    });
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }
 
 const folder = mkdtempSync(path.join(tmpdir(), "accountable-test-"));
@@ -38,12 +42,15 @@ const text = (file) => readFileSync(report(file), "utf8");
 const env = {
   ...process.env,
   ACCOUNTABLE_DB: report("test.db"),
+  COVERAGE_FILE: report(".coverage"),
   // Kept between runs to save filling it each time, and apart from the cache npm run dev uses.
   ACCOUNTABLE_VITE_CACHE: path.join(ROOT, "node_modules", ".vite-test"),
 };
 
 const node = process.execPath;
 const bin = (...parts) => path.join(ROOT, "node_modules", ...parts);
+const frontend = createRequire(path.join(ROOT, "frontend", "package.json"));
+const tsc = path.join(path.dirname(frontend.resolve("typescript/package.json")), "bin", "tsc");
 const playwright = bin("@playwright", "test", "cli.js");
 
 // Captured output loses its color unless the runner is told it's still wanted.
@@ -51,9 +58,9 @@ const color = process.stdout.isTTY && !process.env.NO_COLOR ? { FORCE_COLOR: "1"
 
 const quickChecks = [
   {
-    name: "Type check",
+    name: "TypeScript",
     command: node,
-    args: [bin("typescript", "bin", "tsc"), "--noEmit", "-p", "frontend"],
+    args: [tsc, "--noEmit", "-p", "frontend"],
   },
   {
     name: "Backend",
@@ -69,6 +76,8 @@ const quickChecks = [
       "run",
       "--root",
       "frontend",
+      "--coverage",
+      `--coverage.reportsDirectory=${report("coverage")}`,
       "--reporter=default",
       "--reporter=json",
       `--outputFile.json=${report("frontend.json")}`,
@@ -119,11 +128,13 @@ function run(layer) {
 
 const finished = await Promise.all(quickChecks.map(run));
 
-console.log(`\nEnd-to-end tests, on ${workers} ${workers === 1 ? "worker" : "workers"}\n`);
-finished.push(await run(browserLayer("End-to-end", "main", workers)));
+if (!unitOnly) {
+  console.log(`\nEnd-to-end tests, on ${workers} ${workers === 1 ? "worker" : "workers"}\n`);
+  finished.push(await run(browserLayer("End-to-end", "main", workers)));
 
-console.log("\nSpeed tests, on their own\n");
-finished.push(await run(browserLayer("Speed", "speed", 1)));
+  console.log("\nSpeed tests, on their own\n");
+  finished.push(await run(browserLayer("Speed", "speed", 1)));
+}
 
 rmSync(folder, { recursive: true, force: true });
 

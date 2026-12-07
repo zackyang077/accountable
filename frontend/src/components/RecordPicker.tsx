@@ -1,7 +1,7 @@
 import { Command } from "cmdk";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 export type PickerOption = { id: number; name: string; hint?: string | null };
 
@@ -22,6 +22,7 @@ type Props = {
 const VISIBLE = 50;
 
 export function RecordPicker({ id, label, noun, value, options, placeholder, invalid, onChange, onAdd }: Props) {
+  const popupId = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -53,6 +54,8 @@ export function RecordPicker({ id, label, noun, value, options, placeholder, inv
           type="button"
           role="combobox"
           aria-label={label}
+          aria-controls={open ? popupId : undefined}
+          aria-haspopup="dialog"
           aria-expanded={open}
           aria-invalid={invalid}
           className="input flex items-center justify-between gap-2 text-left"
@@ -65,6 +68,7 @@ export function RecordPicker({ id, label, noun, value, options, placeholder, inv
       </Popover.Trigger>
       {/* Kept inside the dialog: portaled out of it, the list can't be scrolled with a wheel. */}
       <Popover.Content
+        id={popupId}
         align="start"
         sideOffset={4}
         className="z-50 w-[var(--radix-popover-trigger-width)] rounded-card bg-panel p-1.5 shadow-[0_8px_28px_rgba(7,59,76,0.2)]"

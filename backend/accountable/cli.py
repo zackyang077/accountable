@@ -7,17 +7,22 @@ treated as new.
 
 import argparse
 import sys
-from datetime import date
 
 from sqlalchemy import Connection, delete, func, select
 
 from accountable import db
 from accountable.crm import sample_data
-from accountable.crm.tables import activities, contacts, deals, organizations, stage_changes
+from accountable.crm.tables import (
+    activities,
+    contacts,
+    deals,
+    organizations,
+    stage_changes,
+)
 
 
 def fill_sample(conn: Connection) -> None:
-    sample_data.fill(conn, date.today())
+    sample_data.fill(conn, db.local_today())
 
 
 def _nothing(_conn: Connection) -> None:
@@ -26,10 +31,8 @@ def _nothing(_conn: Connection) -> None:
 
 def _counts(conn: Connection) -> dict[str, int]:
     return {
-        "organizations": conn.scalar(select(func.count()).select_from(organizations)),
-        "contacts": conn.scalar(select(func.count()).select_from(contacts)),
-        "deals": conn.scalar(select(func.count()).select_from(deals)),
-        "activities": conn.scalar(select(func.count()).select_from(activities)),
+        table.name: conn.execute(select(func.count()).select_from(table)).scalar_one()
+        for table in (organizations, contacts, deals, activities)
     }
 
 

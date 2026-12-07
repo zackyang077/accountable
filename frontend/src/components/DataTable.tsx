@@ -13,7 +13,7 @@ import {
   type RowData,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { useAddress, type AddressChange } from "../lib/useAddress";
@@ -80,6 +80,32 @@ function blankToUndefined<V>(value: V | null | undefined | ""): V | undefined {
   return value === null || value === "" ? undefined : (value as V | undefined);
 }
 
+function EmptyRows({
+  noun,
+  filtered,
+  onAdd,
+  clearSearch,
+}: {
+  noun: string;
+  filtered: boolean;
+  onAdd: () => void;
+  clearSearch: () => void;
+}) {
+  return filtered ? (
+    <EmptyState message={`No ${noun}s match.`}>
+      <button type="button" className="btn btn-secondary" onClick={clearSearch}>
+        Clear search
+      </button>
+    </EmptyState>
+  ) : (
+    <EmptyState message={`No ${noun}s yet. Add the first one.`}>
+      <button type="button" className="btn btn-primary" onClick={onAdd}>
+        Add {noun}
+      </button>
+    </EmptyState>
+  );
+}
+
 export function DataTable<T extends RowData>({
   noun,
   rows,
@@ -102,9 +128,7 @@ export function DataTable<T extends RowData>({
 
   function readSort(address: URLSearchParams) {
     const id = address.get("sort");
-    return id && columns.some((column) => column.id === id)
-      ? { id, desc: address.get("dir") === "desc" }
-      : defaultSort;
+    return id && columns.some((column) => column.id === id) ? { id, desc: address.get("dir") === "desc" } : defaultSort;
   }
 
   function readPage(address: URLSearchParams) {
@@ -118,9 +142,10 @@ export function DataTable<T extends RowData>({
   // The box keeps its own text, because the address updates a moment later and a
   // box fed from it would drop whatever was typed in between. It follows the
   // address only when something else changed it: Clear search, back or forward.
-  const [searchText, setSearchText] = useState(search);
-  useEffect(() => {
-    if (search === (latest.current.get("q") ?? "")) setSearchText(search);
+  const searchBox = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const input = searchBox.current;
+    if (input && input.value !== search && search === (latest.current.get("q") ?? "")) input.value = search;
   }, [search, latest]);
 
   /** Ascending, then descending. A further click never clears the sort. */
@@ -135,7 +160,6 @@ export function DataTable<T extends RowData>({
   }
 
   function setSearch(value: string) {
-    setSearchText(value);
     update((next) => {
       if (value) next.set("q", value);
       else next.delete("q");
@@ -223,7 +247,8 @@ export function DataTable<T extends RowData>({
           <Search size={16} aria-hidden="true" className="absolute top-[11px] left-3 text-muted" />
           <input
             type="search"
-            value={searchText}
+            ref={searchBox}
+            defaultValue={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={`Search ${noun === "activity" ? "activities" : `${noun}s`}`}
             aria-label={`Search ${noun}s`}
@@ -236,20 +261,8 @@ export function DataTable<T extends RowData>({
       <div className="panel p-2">
         <LoadFailed keeping={rows !== undefined} error={error} onRetry={onRetry} />
 
-        {rows !== undefined && rows.length === 0 && !search && !filtered && (
-          <EmptyState message={`No ${noun}s yet. Add the first one.`}>
-            <button type="button" className="btn btn-primary" onClick={onAdd}>
-              Add {noun}
-            </button>
-          </EmptyState>
-        )}
-
-        {rows !== undefined && matching === 0 && (search !== "" || filtered) && (
-          <EmptyState message={`No ${noun}s match.`}>
-            <button type="button" className="btn btn-secondary" onClick={clearSearch}>
-              Clear search
-            </button>
-          </EmptyState>
+        {rows !== undefined && matching === 0 && (
+          <EmptyRows noun={noun} filtered={search !== "" || filtered} onAdd={onAdd} clearSearch={clearSearch} />
         )}
 
         {rows === undefined && !error && <div className="h-40" aria-busy="true" />}

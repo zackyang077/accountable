@@ -1,5 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Link } from "react-router";
 
 import { Chip } from "../components/Chip";
@@ -22,7 +22,9 @@ const TYPE_STYLES = {
 export function EntryIcon({ entry }: { entry: Pick<TimelineEntry, "type"> }) {
   const name = entry.type ?? "stage";
   return (
-    <span className={`inline-flex size-[30px] flex-none items-center justify-center rounded-full ${TYPE_STYLES[name].fill}`}>
+    <span
+      className={`inline-flex size-[30px] flex-none items-center justify-center rounded-full ${TYPE_STYLES[name].fill}`}
+    >
       <Icon name={name} size={16} />
     </span>
   );
@@ -53,9 +55,14 @@ function FollowUp({ entry, today }: { entry: TimelineEntry; today: string }) {
   );
 }
 
-type EntryProps = { entry: TimelineEntry; today: string; onEdit: () => void; onDelete: () => void };
+type EntryProps = {
+  entry: TimelineEntry;
+  today: string;
+  onEdit: (entry: TimelineEntry) => void;
+  onDelete: (entry: TimelineEntry) => void;
+};
 
-function Entry({ entry, today, onEdit, onDelete }: EntryProps) {
+const Entry = memo(function Entry({ entry, today, onEdit, onDelete }: EntryProps) {
   const style = TYPE_STYLES[entry.type ?? "stage"];
   return (
     <li className="flex gap-3 py-2.5" data-testid="timeline-entry">
@@ -73,17 +80,27 @@ function Entry({ entry, today, onEdit, onDelete }: EntryProps) {
       </div>
       {entry.kind === "activity" && (
         <div className="flex-none whitespace-nowrap">
-          <button type="button" className="icon-btn" aria-label={`Edit ${entry.description}`} onClick={onEdit}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`Edit ${entry.description}`}
+            onClick={() => onEdit(entry)}
+          >
             <Pencil size={16} aria-hidden="true" />
           </button>
-          <button type="button" className="icon-btn" aria-label={`Delete ${entry.description}`} onClick={onDelete}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`Delete ${entry.description}`}
+            onClick={() => onDelete(entry)}
+          >
             <Trash2 size={16} aria-hidden="true" />
           </button>
         </div>
       )}
     </li>
   );
-}
+});
 
 type Props = {
   kind: RecordKind;
@@ -128,8 +145,8 @@ export function Timeline({ kind, id, logTo, empty }: Props) {
             key={`${entry.kind}-${entry.id}`}
             entry={entry}
             today={today}
-            onEdit={() => setEditing(entry)}
-            onDelete={() => setDeleting(entry)}
+            onEdit={setEditing}
+            onDelete={setDeleting}
           />
         ))}
       </ul>
@@ -154,7 +171,9 @@ export function Timeline({ kind, id, logTo, empty }: Props) {
 
       {logging && logTo && <LogActivity link={logTo} onClose={() => setLogging(false)} />}
       {editing && <EditActivity entry={editing} onClose={() => setEditing(null)} />}
-      {deleting && <DeleteActivity id={deleting.id} description={deleting.description} onClose={() => setDeleting(null)} />}
+      {deleting && (
+        <DeleteActivity id={deleting.id} description={deleting.description} onClose={() => setDeleting(null)} />
+      )}
     </section>
   );
 }

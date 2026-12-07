@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch, type FieldErrors, type UseFormRegister } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -36,8 +36,8 @@ function dealSchema(record?: Deal) {
   return z
     .object({
       name: z.string().trim().min(1, "Enter a name"),
-      organization_id: link(record !== undefined && record.organization_id === null, "Choose an organization"),
-      main_contact_id: link(record !== undefined && record.main_contact_id === null, "Choose a main contact"),
+      organization_id: link(record?.organization_id === null, "Choose an organization"),
+      main_contact_id: link(record?.main_contact_id === null, "Choose a main contact"),
       stage: z.enum(["new", "qualified", "proposal", "negotiation", "won", "lost"]),
       value: z
         .string()
@@ -70,6 +70,51 @@ type Props = {
   onSaved?: (saved: Deal) => void;
 };
 
+type LoadedProps = Props & { meta: Meta; contacts: ContactRow[]; organizations: OrganizationRow[] };
+
+function usualProbability(meta: Meta, stage: Stage) {
+  return meta.stages.find((item) => item.key === stage)?.probability;
+}
+
+function initialValues({
+  record,
+  defaultStage = "new",
+  defaultOrganizationId,
+  defaultContactId,
+  contacts,
+  meta,
+}: LoadedProps): Input {
+  if (record) {
+    return {
+      name: record.name,
+      organization_id: record.organization_id,
+      main_contact_id: record.main_contact_id,
+      stage: record.stage,
+      value: String(record.value),
+      probability: String(record.probability),
+      close_date: record.close_date,
+    };
+  }
+  const contact = contacts.find((item) => item.id === defaultContactId);
+  return {
+    name: "",
+    organization_id: defaultOrganizationId ?? contact?.organization_id ?? null,
+    main_contact_id: defaultContactId ?? null,
+    stage: defaultStage,
+    value: "",
+    probability: String(usualProbability(meta, defaultStage) ?? ""),
+    close_date: isOpen(defaultStage) ? "" : todayIso(),
+  };
+}
+
+function contactChoices(contacts: ContactRow[], organizationId: number | null, selectedId: number | null) {
+  const matches =
+    organizationId === null ? contacts : contacts.filter((contact) => contact.organization_id === organizationId);
+  const selected = contacts.find((contact) => contact.id === selectedId);
+  const choices = selected && !matches.includes(selected) ? [...matches, selected] : matches;
+  return choices.map((contact) => ({ id: contact.id, name: contact.name, hint: contact.organization_name }));
+}
+
 /** The form's starting values need these, and it only reads them once. */
 export function DealForm(props: Props) {
   const meta = useMeta();
@@ -81,30 +126,14 @@ export function DealForm(props: Props) {
   return <LoadedDealForm {...props} meta={meta.data} contacts={contacts.data} organizations={organizations.data} />;
 }
 
-function LoadedDealForm({
-  record,
-  defaultStage,
-  defaultOrganizationId,
-  defaultContactId,
-  onClose,
-  onSaved,
-  meta,
-  contacts,
-  organizations,
-}: Props & { meta: Meta; contacts: ContactRow[]; organizations: OrganizationRow[] }) {
+function LoadedDealForm(props: LoadedProps) {
+  const { record, onClose, onSaved, meta, contacts, organizations } = props;
   const save = useSaveDeal(record?.id);
   const [adding, setAdding] = useState<{ kind: "organization" | "contact"; name: string } | null>(null);
 
-  const usualProbability = (stage: Stage) => meta.stages.find((item) => item.key === stage)?.probability;
-
-  const startStage = record?.stage ?? defaultStage ?? "new";
-  const lastStage = useRef<Stage>(startStage);
-  const lastOpenDate = useRef(record?.close_date ?? "");
-  const startOrganization =
-    record?.organization_id ??
-    defaultOrganizationId ??
-    contacts.find((contact) => contact.id === defaultContactId)?.organization_id ??
-    null;
+  const [start] = useState(() => initialValues(props));
+  const lastStage = useRef(start.stage);
+  const lastOpenDate = useRef(record ? start.close_date : "");
 
   const {
     register,
@@ -113,39 +142,22 @@ function LoadedDealForm({
     setError,
     getValues,
     setValue,
-    watch,
     clearErrors,
     formState: { errors },
   } = useForm<Input, unknown, Output>({
     resolver: zodResolver(dealSchema(record)),
-    defaultValues: {
-      name: record?.name ?? "",
-      organization_id: record ? record.organization_id : startOrganization,
-      main_contact_id: record ? record.main_contact_id : (defaultContactId ?? null),
-      stage: startStage,
-      value: record ? String(record.value) : "",
-      probability: String(record?.probability ?? usualProbability(startStage) ?? ""),
-      close_date: record?.close_date ?? (isOpen(startStage) ? "" : todayIso()),
-    },
+    defaultValues: start,
   });
 
-  const organizationId = watch("organization_id");
-
-  const contactOptions = useMemo(() => {
-    const narrowed =
-      organizationId === null ? contacts : contacts.filter((contact) => contact.organization_id === organizationId);
-    return narrowed.map((contact) => ({ id: contact.id, name: contact.name, hint: contact.organization_name }));
-  }, [contacts, organizationId]);
-
-  const selectedContact = contacts.find((contact) => contact.id === watch("main_contact_id"));
-  const pickerContacts =
-    selectedContact && !contactOptions.some((option) => option.id === selectedContact.id)
-      ? [...contactOptions, { id: selectedContact.id, name: selectedContact.name, hint: selectedContact.organization_name }]
-      : contactOptions;
+  const [organizationId, contactId] = useWatch({ control, name: ["organization_id", "main_contact_id"] });
+  const pickerContacts = useMemo(
+    () => contactChoices(contacts, organizationId, contactId),
+    [contacts, organizationId, contactId],
+  );
 
   function changeStage(stage: Stage) {
     const backToStart = record?.stage === stage;
-    const probability = backToStart ? record.probability : usualProbability(stage);
+    const probability = backToStart ? record.probability : usualProbability(meta, stage);
     if (probability !== undefined) setValue("probability", String(probability), { shouldValidate: true });
 
     // The date only changes on the way into or out of Won and Lost. Moving between
@@ -180,8 +192,8 @@ function LoadedDealForm({
     }
   }
 
-  const organizationPlaceholder = record && record.organization_id === null ? "None" : "Choose an organization";
-  const contactPlaceholder = record && record.main_contact_id === null ? "None" : "Choose a main contact";
+  const organizationPlaceholder = record?.organization_id === null ? "None" : "Choose an organization";
+  const contactPlaceholder = record?.main_contact_id === null ? "None" : "Choose a main contact";
 
   return (
     <FormDialog
@@ -222,7 +234,7 @@ function LoadedDealForm({
             id="deal-contact"
             label="Main contact"
             noun="contact"
-            value={watch("main_contact_id")}
+            value={contactId}
             options={pickerContacts}
             placeholder={contactPlaceholder}
             invalid={!!errors.main_contact_id}
@@ -230,46 +242,7 @@ function LoadedDealForm({
             onAdd={(name) => setAdding({ kind: "contact", name })}
           />
         </Field>
-        <Field label="Stage" htmlFor="deal-stage" error={errors.stage?.message}>
-          <select
-            id="deal-stage"
-            className="input"
-            {...register("stage", { onChange: (event) => changeStage(event.target.value as Stage) })}
-          >
-            {STAGES.map((stage) => (
-              <option key={stage} value={stage}>
-                {STAGE_NAMES[stage]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Value" htmlFor="deal-value" error={errors.value?.message}>
-          <input
-            id="deal-value"
-            inputMode="numeric"
-            className="input num"
-            aria-invalid={!!errors.value}
-            {...register("value")}
-          />
-        </Field>
-        <Field label="Probability" htmlFor="deal-probability" error={errors.probability?.message}>
-          <input
-            id="deal-probability"
-            inputMode="numeric"
-            className="input num"
-            aria-invalid={!!errors.probability}
-            {...register("probability")}
-          />
-        </Field>
-        <Field label="Close date" htmlFor="deal-close-date" error={errors.close_date?.message}>
-          <input
-            id="deal-close-date"
-            type="date"
-            className="input num"
-            aria-invalid={!!errors.close_date}
-            {...register("close_date")}
-          />
-        </Field>
+        <DealTerms register={register} errors={errors} onStageChange={changeStage} />
       </div>
       {adding?.kind === "organization" && (
         <OrganizationForm
@@ -297,5 +270,65 @@ function LoadedDealForm({
         />
       )}
     </FormDialog>
+  );
+}
+
+function DealTerms({
+  register,
+  errors,
+  onStageChange,
+}: {
+  register: UseFormRegister<Input>;
+  errors: FieldErrors<Input>;
+  onStageChange: (stage: Stage) => void;
+}) {
+  const stageField = register("stage");
+  return (
+    <>
+      <Field label="Stage" htmlFor="deal-stage" error={errors.stage?.message}>
+        <select
+          id="deal-stage"
+          className="input"
+          {...stageField}
+          onChange={(event) => {
+            void stageField.onChange(event);
+            onStageChange(event.currentTarget.value as Stage);
+          }}
+        >
+          {STAGES.map((stage) => (
+            <option key={stage} value={stage}>
+              {STAGE_NAMES[stage]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Value" htmlFor="deal-value" error={errors.value?.message}>
+        <input
+          id="deal-value"
+          inputMode="numeric"
+          className="input num"
+          aria-invalid={!!errors.value}
+          {...register("value")}
+        />
+      </Field>
+      <Field label="Probability" htmlFor="deal-probability" error={errors.probability?.message}>
+        <input
+          id="deal-probability"
+          inputMode="numeric"
+          className="input num"
+          aria-invalid={!!errors.probability}
+          {...register("probability")}
+        />
+      </Field>
+      <Field label="Close date" htmlFor="deal-close-date" error={errors.close_date?.message}>
+        <input
+          id="deal-close-date"
+          type="date"
+          className="input num"
+          aria-invalid={!!errors.close_date}
+          {...register("close_date")}
+        />
+      </Field>
+    </>
   );
 }

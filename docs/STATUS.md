@@ -4,6 +4,10 @@ During the documentation reorganization, the final `npm test` run passed 1,367 o
 
 The agent guide links to the [project standards](STANDARDS.md), and reviewers check every change against them.
 
+The `harness` branch adds `npm run check`, `npm run check:quick` and `npm run format`. The test suite now has 764 backend unit tests, 401 frontend and script unit tests, 212 browser tests and 7 speed tests. The [change plan](changes/harness/plan.md) records the scope of the checks.
+
+The tunnel accepted a TCP handshake even when a disposable loopback-only server received no request. The isolation test now checks the operating system's socket bindings and probes both HTTP servers on every non-loopback IPv4 and IPv6 address. On this Mac it detected deliberately exposed wildcard listeners and confirmed that Vite and Uvicorn bound only to loopback.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.
@@ -150,6 +154,12 @@ Everything lives in one file, `data/accountable.db`. Copy that file somewhere sa
 Accountable has only been run on a Mac. It's built to work the same on Windows and Linux, but nobody has tried it there yet. Safari and Firefox may work, but only Chrome is checked.
 
 ## Running the tests
+
+Run `npm run check` before finishing a change. Install Gitleaks v8.19 or later on your PATH alongside Node, uv and Chrome. The command runs Prettier, ESLint, Ruff format and lint, ty, Gitleaks and `npm test`. A failing check yields a nonzero exit after the remaining checks have run. The unit suites enforce the coverage thresholds in the [specification](spec.md#verification).
+
+Gitleaks checks all local Git refs, staged changes, and the current contents of tracked and new non-ignored files. The ignored local `.env` stays out of the working-tree scan. Gitleaks still checks a staged or committed `.env`.
+
+Use `npm run check:quick` for the same checks during development with both Playwright suites omitted. `npm run format` applies Prettier and Ruff formatting.
 
 `npm test` runs the type check and every test: backend, frontend and end-to-end. It takes about two minutes on a 10-core Mac, and ends with a short summary. It keeps going if one part fails, names what failed at the end, and exits with an error. A leftover `.only` in a test also counts as a failure, because it would quietly skip other tests. It uses its own temporary databases, so it never touches your data.
 

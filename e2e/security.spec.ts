@@ -1,5 +1,5 @@
+import { spawnSync } from "node:child_process";
 import http from "node:http";
-import net from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
@@ -169,31 +169,51 @@ test("the app's own files are still served", async () => {
   expect((await send(stack.webPort, "/src/main.tsx")).status).toBe(200);
 });
 
-function canConnect(host: string, port: number) {
-  return new Promise<boolean>((resolve) => {
-    const socket = net.connect({ host, port, timeout: 1000 });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
+// Some VPNs complete a TCP handshake on their tunnel address without forwarding
+// the request. Any HTTP status, including a rejection, proves a service replied.
+const UNREACHABLE = new Set([
+  "ABORT_ERR", "ECONNREFUSED", "ECONNRESET", "ENETUNREACH", "EHOSTUNREACH", "EHOSTDOWN", "ETIMEDOUT",
+]);
+
+function probeServer(host: string, port: number) {
+  return new Promise<number | null>((resolve, reject) => {
+    const request = http.get({
+      host, port, path: "/api/meta", headers: { host: "127.0.0.1" },
+      agent: false, signal: AbortSignal.timeout(2_000),
+    }, (reply) => {
+      resolve(reply.statusCode!);
+      reply.destroy();
     });
-    socket.once("timeout", () => {
-      socket.destroy();
-      resolve(false);
+    request.on("error", (error: NodeJS.ErrnoException) => {
+      if (UNREACHABLE.has(error.code ?? "")) resolve(null);
+      else reject(error);
     });
-    socket.once("error", () => resolve(false));
   });
 }
 
 test("the servers can't be reached from another computer", async () => {
-  const addresses = Object.values(networkInterfaces())
-    .flat()
-    .filter((item) => item && item.family === "IPv4" && !item.internal)
-    .map((item) => item!.address);
+  const ports = [stack.webPort, stack.apiPort];
+  const external = Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
+    (entries ?? []).filter((item) => !item.internal).map((item) => ({
+      name,
+      host: item.family === "IPv6" && item.scopeid ? `${item.address}%${item.scopeid}` : item.address,
+    })),
+  );
 
-  expect(await canConnect("127.0.0.1", stack.webPort)).toBe(true);
-  expect(await canConnect("127.0.0.1", stack.apiPort)).toBe(true);
-  for (const address of addresses) {
-    expect(await canConnect(address, stack.webPort), `${address} web`).toBe(false);
-    expect(await canConnect(address, stack.apiPort), `${address} api`).toBe(false);
+  const bindings = spawnSync("uv", ["run", "--no-sync", "python", path.join(ROOT, "e2e", "check_bindings.py")], {
+    input: JSON.stringify({ ports, hosts: external.map(({ host }) => host) }),
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  if (bindings.error) throw bindings.error;
+  expect(bindings.status, bindings.stderr).toBe(0);
+
+  for (const port of ports) {
+    expect(await probeServer("127.0.0.1", port), `loopback:${port} /api/meta`).toBe(200);
   }
+  const probes = external.flatMap(({ name, host }) =>
+    ports.map(async (port) => ({ name, host, port, status: await probeServer(host, port) })),
+  );
+  const replies = (await Promise.all(probes)).filter(({ status }) => status !== null);
+  expect(replies, "HTTP replies on non-loopback interfaces").toEqual([]);
 });

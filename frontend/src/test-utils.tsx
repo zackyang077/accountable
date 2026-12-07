@@ -22,7 +22,7 @@ export const META = {
 
 export type Call = { method: string; path: string; body: unknown };
 
-type Handler = (body: any) => { status?: number; body: unknown };
+type Handler = (body: unknown) => { status?: number; body: unknown };
 
 /** Stands in for the backend. Keys are "METHOD /path". Returns the calls made. */
 export function mockApi(routes: Record<string, unknown | Handler>): Call[] {
@@ -49,11 +49,11 @@ export function mockApi(routes: Record<string, unknown | Handler>): Call[] {
   return calls;
 }
 
-export function renderApp(ui: ReactNode) {
+export function renderApp(ui: ReactNode, initialPath = "/") {
   const client = new QueryClient({ defaultOptions: queryDefaults });
   const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={[initialPath]}>{ui}</MemoryRouter>
     </QueryClientProvider>,
   );
   return { ...view, client };

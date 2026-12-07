@@ -576,15 +576,23 @@ test("a drop on Lost shows the message and sets the close date", async ({ page, 
 
 test("a deal dragged back from Won follows the rules, and its contact stays a customer", async ({ page, request }) => {
   const { deal, contact } = await addLinkedDeal(request, "Reopened");
+  async function moveTo(stage: string) {
+    // The board moves immediately. Wait for this write before reading the saved deal.
+    const [saved] = await Promise.all([
+      page.waitForResponse((reply) =>
+        reply.request().method() === "POST" && reply.url().endsWith(`/api/deals/${deal.id}/move`)
+      ),
+      dropAtEnd(page, "Reopened", stage),
+    ]);
+    expect(saved.ok()).toBe(true);
+  }
   await page.goto("/pipeline");
-  await dropAtEnd(page, "Reopened", "won");
+  await moveTo("won");
   await expect(column(page, "won").locator('[data-deal="Reopened"]')).toBeVisible();
-  await page.waitForLoadState("networkidle");
 
-  await dropAtEnd(page, "Reopened", "qualified");
+  await moveTo("qualified");
   await expect(column(page, "qualified").locator('[data-deal="Reopened"]')).toContainText("20%");
 
-  await page.waitForLoadState("networkidle");
   const saved = await (await request.get(`${API}/deals/${deal.id}`)).json();
   expect(saved.stage).toBe("qualified");
   expect(saved.close_date).toBe(isoDay(0));

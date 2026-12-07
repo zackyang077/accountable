@@ -45,9 +45,18 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Coverage runs alongside pytest and type checking in the shared test runner.
+    maxWorkers: 3,
     include: ["src/**/*.test.{ts,tsx}", "../scripts/*.test.mjs"],
     setupFiles: ["src/test-setup.ts"],
     restoreMocks: true,
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["**/*.test.{ts,tsx}", "src/test-setup.ts", "src/test-utils.tsx"],
+      reporter: ["text-summary"],
+      thresholds: { lines: 80, statements: 80, functions: 80, branches: 80 },
+    },
     // A leftover .only would skip the rest of its file and still pass.
     allowOnly: false,
   },

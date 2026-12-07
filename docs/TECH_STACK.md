@@ -13,6 +13,9 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 
 - `npm run dev` fetches whatever is missing on the first run, then starts the backend and the frontend together and prints the app's address
 - `npm test` runs all the tests and fails if any test fails
+- `npm run check` runs both formatters in check mode, ESLint, Ruff, ty, Gitleaks and the full test suite with unit coverage thresholds
+- `npm run check:quick` omits the Playwright end-to-end and speed suites
+- `npm run format` applies Prettier to the frontend and Ruff to the backend
 - `npm run seed` resets the database to the sample data, after asking
 - `npm run empty` empties the database, after asking
 

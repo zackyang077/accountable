@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { createContext, memo, useContext, type DOMAttributes } from "react";
 import { Link } from "react-router";
 
 import { Chip } from "../../components/Chip";
@@ -8,6 +8,8 @@ import { isLate } from "../deals";
 import type { Deal } from "../queries";
 
 export const CARD_CLASS = "block flex-none rounded-card px-[13px] py-3";
+export type CardDragHandlers = Pick<DOMAttributes<HTMLAnchorElement>, "onPointerDown" | "onKeyDown">;
+export const CardDragContext = createContext<CardDragHandlers>({});
 
 function background(late: boolean) {
   return late ? "bg-late-tint" : "bg-panel";
@@ -74,8 +76,10 @@ function sameCard(a: CardProps, b: CardProps) {
 
 export const DealCard = memo(function DealCard({ deal, today, dragging, landed, offset }: CardProps) {
   const late = isLate(deal, today);
+  const dragHandlers = useContext(CardDragContext);
   return (
     <Link
+      {...dragHandlers}
       to={`/deals/${deal.id}`}
       draggable={false}
       data-deal-id={deal.id}

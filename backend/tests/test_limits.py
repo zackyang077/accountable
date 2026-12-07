@@ -4,12 +4,12 @@ import time
 from pathlib import Path
 
 import pytest
-from limits_data import fill
 from sqlalchemy import func, select
 
 from accountable import db
 from accountable.crm.tables import activities, contacts, deals
 from conftest import TODAY, using_database
+from limits_data import fill
 
 DASHBOARD_LIMIT_MS = 200
 LIST_LIMIT_MS = 400
@@ -44,9 +44,15 @@ def median_ms(api, path: str) -> float:
 
 def test_the_data_really_is_at_the_limits(full):
     with db.reading() as conn:
-        assert conn.scalar(select(func.count()).select_from(contacts)) == 1000
-        assert conn.scalar(select(func.count()).select_from(deals)) == 500
-        assert conn.scalar(select(func.count()).select_from(activities)) == 5000
+        assert (
+            conn.execute(select(func.count()).select_from(contacts)).scalar_one()
+            == 1000
+        )
+        assert conn.execute(select(func.count()).select_from(deals)).scalar_one() == 500
+        assert (
+            conn.execute(select(func.count()).select_from(activities)).scalar_one()
+            == 5000
+        )
 
 
 def test_the_dashboard_is_quick(full):

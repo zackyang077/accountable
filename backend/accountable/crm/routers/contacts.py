@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import Connection, Row, delete, func, insert, select, update
 
 from accountable import db
 from accountable.crm import schemas, timeline
@@ -7,32 +7,45 @@ from accountable.crm.tables import activities, contacts, deals, organizations
 
 router = APIRouter(prefix="/contacts")
 
-_with_organization = select(contacts, organizations.c.name.label("organization_name")).select_from(
-    contacts.outerjoin(organizations)
-)
+_with_organization = select(
+    contacts, organizations.c.name.label("organization_name")
+).select_from(contacts.outerjoin(organizations))
 
 
-def _get(conn, contact_id: int):
-    row = conn.execute(_with_organization.where(contacts.c.id == contact_id)).one_or_none()
+def _get(conn: Connection, contact_id: int) -> Row:
+    row = conn.execute(
+        _with_organization.where(contacts.c.id == contact_id)
+    ).one_or_none()
     if row is None:
         raise HTTPException(404, "Contact not found")
     return row
 
 
-def _detail(conn, contact_id: int) -> dict:
+def _detail(conn: Connection, contact_id: int) -> schemas.ContactDetail:
     row = _get(conn, contact_id)
     linked_deals = conn.execute(
-        select(deals.c.id, deals.c.name, deals.c.stage, deals.c.value, deals.c.close_date)
+        select(
+            deals.c.id, deals.c.name, deals.c.stage, deals.c.value, deals.c.close_date
+        )
         .where(deals.c.main_contact_id == contact_id)
         .order_by(deals.c.close_date.desc())
     ).all()
-    return {**row._mapping, "deals": [item._mapping for item in linked_deals]}
+    return schemas.ContactDetail(
+        deals=[
+            schemas.LinkedDeal.model_validate(item._mapping) for item in linked_deals
+        ],
+        **row._asdict(),
+    )
 
 
-def _check_organization(conn, organization_id: int) -> None:
-    found = conn.scalar(select(organizations.c.id).where(organizations.c.id == organization_id))
+def _check_organization(conn: Connection, organization_id: int) -> None:
+    found = conn.scalar(
+        select(organizations.c.id).where(organizations.c.id == organization_id)
+    )
     if found is None:
-        raise schemas.FieldError({"organization_id": schemas.FIELD_MESSAGES["organization_id"]})
+        raise schemas.FieldError(
+            {"organization_id": schemas.FIELD_MESSAGES["organization_id"]}
+        )
 
 
 @router.get("")
@@ -40,14 +53,19 @@ def list_contacts() -> list[schemas.ContactRow]:
     with db.reading() as conn:
         last = timeline.last_by_contact(conn)
         rows = conn.execute(_with_organization.order_by(contacts.c.name)).all()
-    return [{**row._mapping, "last_activity": last.get(row.id)} for row in rows]
+    return [
+        schemas.ContactRow(last_activity=last.get(row.id), **row._asdict())
+        for row in rows
+    ]
 
 
 @router.post("", status_code=201)
 def add_contact(body: schemas.ContactCreate) -> schemas.ContactDetail:
     with db.writing() as conn:
         _check_organization(conn, body.organization_id)
-        new_id = conn.execute(insert(contacts).values(**body.model_dump())).inserted_primary_key[0]
+        new_id = conn.execute(
+            insert(contacts).values(**body.model_dump()).returning(contacts.c.id)
+        ).scalar_one()
         return _detail(conn, new_id)
 
 
@@ -58,7 +76,9 @@ def get_contact(contact_id: schemas.PathId) -> schemas.ContactDetail:
 
 
 @router.patch("/{contact_id}")
-def edit_contact(contact_id: schemas.PathId, body: schemas.ContactUpdate) -> schemas.ContactDetail:
+def edit_contact(
+    contact_id: schemas.PathId, body: schemas.ContactUpdate
+) -> schemas.ContactDetail:
     fields = body.model_dump(exclude_unset=True)
     with db.writing() as conn:
         current = _get(conn, contact_id)
@@ -67,9 +87,13 @@ def edit_contact(contact_id: schemas.PathId, body: schemas.ContactUpdate) -> sch
             if chosen is not None:
                 _check_organization(conn, chosen)
             elif current.organization_id is not None:
-                raise schemas.FieldError({"organization_id": schemas.FIELD_MESSAGES["organization_id"]})
+                raise schemas.FieldError(
+                    {"organization_id": schemas.FIELD_MESSAGES["organization_id"]}
+                )
         if fields:
-            conn.execute(update(contacts).where(contacts.c.id == contact_id).values(**fields))
+            conn.execute(
+                update(contacts).where(contacts.c.id == contact_id).values(**fields)
+            )
         return _detail(conn, contact_id)
 
 
@@ -84,12 +108,18 @@ def delete_contact(contact_id: schemas.PathId) -> None:
 def contact_impact(contact_id: schemas.PathId) -> schemas.ContactImpact:
     with db.reading() as conn:
         _get(conn, contact_id)
-        return {
-            "deals": conn.scalar(select(func.count()).select_from(deals).where(deals.c.main_contact_id == contact_id)),
-            "activities": conn.scalar(
-                select(func.count()).select_from(activities).where(activities.c.contact_id == contact_id)
-            ),
-        }
+        return schemas.ContactImpact(
+            deals=conn.execute(
+                select(func.count())
+                .select_from(deals)
+                .where(deals.c.main_contact_id == contact_id)
+            ).scalar_one(),
+            activities=conn.execute(
+                select(func.count())
+                .select_from(activities)
+                .where(activities.c.contact_id == contact_id)
+            ).scalar_one(),
+        )
 
 
 @router.get("/{contact_id}/timeline")

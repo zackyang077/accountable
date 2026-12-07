@@ -55,12 +55,21 @@ type Options = {
   signal?: AbortSignal;
 };
 
-async function readJson(reply: Response): Promise<any> {
-  try {
-    return await reply.json();
-  } catch {
-    return null;
+async function responseError(reply: Response): Promise<ApiError> {
+  const data: unknown = await reply.json().catch(() => null);
+  const object = data && typeof data === "object" ? data : {};
+  const detail = "detail" in object && typeof object.detail === "string" ? object.detail : undefined;
+  if (reply.status === 404) return new ApiError("missing", detail ?? "That record no longer exists.");
+  if (reply.status === 422) {
+    const fields: Record<string, string> = {};
+    if ("fields" in object && object.fields && typeof object.fields === "object") {
+      for (const [name, message] of Object.entries(object.fields)) {
+        if (typeof message === "string") fields[name] = message;
+      }
+    }
+    return new ApiError("fields", detail ?? "Check the form.", fields);
   }
+  return new ApiError("server", detail ?? "Something went wrong.");
 }
 
 export async function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
@@ -91,10 +100,5 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
     return (reply.status === 204 ? undefined : await reply.json()) as T;
   }
 
-  const data = await readJson(reply);
-  if (reply.status === 404) throw new ApiError("missing", data?.detail ?? "That record no longer exists.");
-  if (reply.status === 422) {
-    throw new ApiError("fields", data?.detail ?? "Check the form.", data?.fields ?? {});
-  }
-  throw new ApiError("server", data?.detail ?? "Something went wrong.");
+  throw await responseError(reply);
 }

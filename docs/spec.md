@@ -162,3 +162,5 @@ Both servers listen on loopback. The backend accepts the local hostnames `localh
 ## Verification
 
 From the repository root, `npm test` runs the TypeScript check, pytest for the backend, Vitest for the frontend and project scripts, and Playwright in installed Google Chrome. Each browser worker has its own servers and temporary database. The speed checks run last on one worker. The command reports all layers and exits with an error if any fail. The browser tests exercise the five questions above, record and board flows, dashboard calculations, offline requests, failure recovery and access to local data.
+
+`npm run check` runs the complete test suite along with frontend formatting and linting, backend formatting, linting and type checking, and a repository secret scan. The maximum cyclomatic complexity is 15 per function. Backend statement coverage and frontend statement, branch, function and line coverage must each reach 80% in the unit suites. `npm run check:quick` runs these same checks and skips the Playwright suites. `npm run format` applies both formatters.
