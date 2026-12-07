@@ -8,6 +8,8 @@ Each change has a folder at `docs/changes/<branch name>/`. Its `intent.md` expla
 
 When a change affects product behavior, update `docs/spec.md` to describe the result. Update [the project status](docs/STATUS.md) when you finish a piece of work.
 
+At Deploy, after the review fixes and before the merge, follow [Improve the harness](docs/IMPROVE.md).
+
 ## Project references
 
 - [Technology stack](docs/TECH_STACK.md)
