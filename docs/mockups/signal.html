@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#073b4c">
+  <title>Accountable · Signal</title>
+  <link rel="stylesheet" href="assets/base.css">
+  <style>
+    :root {
+      --ink: #073b4c;
+      --mint: #06d6a0;
+      --muted: #526970;
+      --mist: #cdd8db;
+      --paper: #f0f4f5;
+      --mono: "JetBrains Mono", monospace;
+    }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Instrument Sans", sans-serif; }
+    .signal-shell { display: grid; grid-template-columns: 184px minmax(0, 1fr); min-height: 100vh; }
+    .signal-rail { background: var(--ink); color: var(--mist); }
+    .rail-inner {
+      position: sticky; top: 0; display: flex; flex-direction: column;
+      min-height: 595px; height: min(100vh, 960px); padding: 30px 14px 22px;
+    }
+    .signal-logo { display: flex; gap: 8px; align-items: center; padding: 1px 7px; color: var(--mist); font-size: 21px; font-weight: 700; letter-spacing: -1.2px; }
+    .signal-logo svg { flex: none; width: 29px; height: 29px; }
+    .signal-nav { display: grid; gap: 5px; margin-top: 53px; }
+    .signal-nav .nav-item {
+      min-height: 42px; display: flex; gap: 12px; align-items: center; padding: 0 13px;
+      background: transparent; color: var(--mist); font-size: 14px; font-weight: 550; border-radius: 8px; text-decoration: none;
+    }
+    .signal-nav .nav-item svg { width: 18px; height: 18px; flex: none; }
+    .signal-nav .nav-item:hover, .signal-nav .nav-item:focus-visible { background: #154b5c; }
+    .signal-nav .nav-item.active { background: var(--mint); color: var(--ink); font-weight: 700; }
+    .rail-recent { margin-top: auto; padding: 42px 4px 0; }
+    .rail-recent h2 { margin: 0 0 12px; color: var(--mist); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+    .rail-record { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; color: var(--mist); text-decoration: none; font-size: 13px; font-weight: 550; line-height: 1.25; }
+    .rail-record svg { flex: none; margin-top: 1px; }
+    .rail-record:hover span, .rail-record:focus-visible span { text-decoration: underline; }
+    .signal-main { min-width: 0; width: 100%; max-width: 1900px; margin: 0 auto; padding: 33px clamp(22px, 2.45vw, 48px) 38px; }
+    .signal-header, .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .signal-header { margin-bottom: 24px; }
+    .signal-header h1 { margin: 0; font-size: clamp(45px, 4vw, 69px); font-weight: 650; letter-spacing: -.075em; line-height: 1.03; }
+    .signal-date { display: inline-flex; align-items: center; gap: 9px; font: 500 12px var(--mono); color: #385965; }
+    .signal-date svg { width: 16px; height: 16px; }
+    .header-add { display: inline-flex; align-items: center; gap: 8px; padding: 11px 15px; border-radius: 8px; border: 0; color: var(--ink); background: var(--mint); font: 650 14px "Instrument Sans", sans-serif; cursor: pointer; }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(320px, 1fr); align-items: stretch; gap: 16px; }
+    .signal-panel { min-width: 0; padding: 22px 24px; background: white; border-radius: 15px; }
+    .panel-heading { margin: 0 0 18px; }
+    .panel-heading h2 { margin: 0; font-size: 23px; font-weight: 650; letter-spacing: -.055em; line-height: 1.15; }
+    .pending-count { padding: 5px 9px; border-radius: 5px; background: var(--paper); color: #345b68; font: 500 11px var(--mono); white-space: nowrap; }
+    .panel-link { display: inline-flex; align-items: center; gap: 5px; color: #145567; font-size: 12px; font-weight: 650; text-decoration: none; }
+    .panel-link:hover { text-decoration: underline; }
+    .panel-link svg { width: 15px; height: 15px; }
+    .tasks-panel .task-group { margin: 0; }
+    .tasks-panel .task-group + .task-group { margin-top: 12px; }
+    .tasks-panel .group-label { font-weight: 700; font-size: 11px; letter-spacing: .075em; text-transform: uppercase; }
+    .tasks-panel .group-label::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--ink); display: inline-block; margin-right: 7px; vertical-align: 1px; }
+    .tasks-panel .overdue .group-label::before { background: #ef476f; }
+    .tasks-panel .today .group-label::before { background: #ffc145; }
+    .tasks-panel .later .group-label::before { background: #118ab2; }
+    .tasks-panel .group-count { font: 500 10px var(--mono); color: #4c636c; }
+    .tasks-panel .task-row { display: grid; grid-template-columns: 58px minmax(0,1fr) auto; gap: 10px; align-items: center; min-height: 47px; padding: 7px 0; }
+    .tasks-panel .task-date { font: 500 11px var(--mono); color: #345b68; }
+    .tasks-panel .task-title { font-size: 15px; font-weight: 650; letter-spacing: -.025em; }
+    .tasks-panel .task-record { font-size: 12px; color: #43616a; }
+    .tasks-panel .task-done { border: 0; background: #edf4f3; color: #224e59; font-size: 11px; border-radius: 6px; padding: 6px 9px; }
+    .tasks-panel .task-done:hover { background: #d7eee8; }
+    .pipeline-panel { display: flex; flex-direction: column; }
+    .metrics-main { display: grid; grid-template-columns: 1fr; gap: 0; }
+    .metric { min-width: 0; }
+    .metric .metric-label { display: block; color: var(--muted); font-size: 12px; font-weight: 650; }
+    .metric .metric-value { display: block; margin: 3px 0 2px; font: 550 clamp(26px, 2.4vw, 42px)/1.1 var(--mono); letter-spacing: -.075em; }
+    .metric .metric-note { font-size: 11px; color: var(--muted); }
+    .metrics-main .metric { padding: 0 0 12px; }
+    .metrics-main .metric + .metric { padding-top: 12px; border-top: 1px solid #e2eaeb; }
+    .metrics-main .metric + .metric .metric-value { font-size: clamp(22px, 2vw, 32px); }
+    .share-panel {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: auto;
+      padding: 15px 17px; background: var(--ink); border-radius: 10px; color: var(--mist);
+    }
+    .share-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 550; }
+    .share-value { font: 500 26px/1.1 var(--mono); letter-spacing: -.075em; }
+    .share-matrix { flex: 0 1 180px; width: 56%; }
+    .chart-note { font-size: 12px; line-height: 1.4; color: var(--muted); }
+    .chart-panel { display: flex; flex-direction: column; }
+    .chart-panel .wins-chart { margin: auto 0; }
+    .funnel-panel .funnel-list { display: grid; align-content: space-evenly; gap: 14px; flex: 1; }
+    .funnel-panel { display: flex; flex-direction: column; }
+    .funnel-panel .funnel-bar { border-radius: 3px; }
+    .funnel-panel .funnel-name { font-weight: 600; }
+    .funnel-panel .chart-note { margin: 15px 0 0; }
+    .activity-panel { grid-column: 1 / -1; }
+    .activity-panel .activity-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 18px; }
+    .activity-panel .activity-row { padding: 10px 11px; background: #f5f8f8; border: 0; border-radius: 7px; }
+    .pipeline-overview { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 12px; margin-bottom: 22px; }
+    .pipeline-overview .metric { background: white; border-radius: 13px; padding: 16px 18px; }
+    .pipeline-overview .metric:first-child { background: var(--mint); color: var(--ink); }
+    .pipeline-overview .metric:first-child :is(.metric-note,.metric-label) { color: var(--ink); }
+    .pipeline-overview .metric-value { font-size: clamp(20px, 2.1vw, 36px); }
+    .mix-panel { min-width: 0; background: white; border-radius: 13px; padding: 14px 18px; display: flex; flex-direction: column; justify-content: center; }
+    .mix-panel h2 { margin: 0 0 10px; font-size: 14px; font-weight: 650; letter-spacing: -.02em; }
+    .board-scroll { max-width: 100%; }
+    .stage-board { gap: 10px; }
+    .stage-column { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; align-content: stretch; overflow: hidden; height: clamp(350px, calc(100vh - 275px), 730px); border-radius: 12px; background: #dfe8ea; padding: 8px; }
+    .stage-column .stage-head { padding: 9px 10px; background: var(--stage); color: var(--ink); border-radius: 6px; }
+    .stage-column:nth-child(4) .stage-head, .stage-column:nth-child(5) .stage-head { color: white; }
+    .stage-column:nth-child(6) .stage-head { color: var(--mist); }
+    .stage-head .stage-name { font-size: 16px; font-weight: 700; letter-spacing: -.045em; }
+    .stage-head .stage-count { background: rgb(255 255 255 / .24); color: inherit; font-family: var(--mono); }
+    .stage-column .stage-amounts { padding: 10px 3px; }
+    .stage-column .cards { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #96aeb5 transparent; }
+    .stage-column .deal-card { flex: none; background: white; border-radius: 8px; padding: 13px 11px; }
+    .deal-card .deal-id { font: 500 11px var(--mono); color: #46636d; }
+    .deal-card .deal-name { letter-spacing: -.045em; font-weight: 650; }
+    .deal-card .deal-value { letter-spacing: -.06em; }
+    .stage-column .add-deal { margin-top: 8px; min-height: 32px; border: none; background: #edf4f5; color: var(--ink); border-radius: 6px; font-weight: 600; }
+    .stage-column .add-deal:hover { background: var(--mint); }
+    @media (min-width: 1500px) { .stage-board { grid-template-columns: repeat(6, minmax(0,1fr)); } }
+    @media (max-width: 1180px) {
+      .signal-shell { grid-template-columns: 166px minmax(0, 1fr); }
+      .rail-inner { padding-left: 9px; padding-right: 9px; }
+      .signal-logo { font-size: 19px; }
+      .dashboard-grid { grid-template-columns: minmax(0, 1.45fr) minmax(275px, 1fr); gap: 12px; }
+      .signal-main { padding: 26px 20px 30px; }
+      .signal-panel { padding: 17px; }
+      .tasks-panel .task-row { grid-template-columns: 48px minmax(0,1fr) auto; gap: 8px; }
+      .pipeline-overview { grid-template-columns: 1fr 1fr; }
+      .mix-panel { grid-column: 1 / -1; }
+      .stage-column { height: clamp(340px, calc(100vh - 375px), 640px); }
+    }
+    @media (max-width: 860px) {
+      .dashboard-grid { grid-template-columns: minmax(0,1fr); }
+      .signal-header { align-items: flex-start; flex-direction: column; gap: 10px; }
+      .activity-panel .activity-list { grid-template-columns: 1fr; }
+      .share-panel { margin-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="assets/mockup.js"></script>
+  <script>
+    const logo = `<div class="signal-logo">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#06d6a0"/>
+        <path fill="#073b4c" d="M4 23 13.7 7h5.4L9.5 23zm10 0 7-11.5 3 5L20 23z"/>
+        <path fill="#073b4c" d="m24.4 20 2 3h-4z"/>
+      </svg><span>Accountable</span></div>`;
+
+    function recentRecords(data) {
+      const records = new Map();
+      for (const event of data.events) {
+        const kind = event.deal ? "deal" : "contact";
+        const id = event.deal || event.contact;
+        const href = `#${kind}/${encodeURIComponent(id)}`;
+        if (records.has(href)) continue;
+        const name = event.deal ? data.deals.find(deal => deal.id === id)?.name : id;
+        if (!name) continue;
+        const anchor = document.createElement("a");
+        anchor.className = "rail-record";
+        anchor.href = href;
+        anchor.innerHTML = Mockup.icon(event.deal ? "deals" : "contacts", 15);
+        const label = document.createElement("span");
+        label.textContent = name;
+        anchor.append(label);
+        records.set(href, anchor.outerHTML);
+        if (records.size === 3) break;
+      }
+      return records.size
+        ? `<section class="rail-recent"><h2>Recent records</h2>${[...records.values()].join("")}</section>` : "";
+    }
+
+    function sharePanel(data) {
+      const ratio = data.openTotal ? Math.round(data.expected / data.openTotal * 100) : 0;
+      const cells = Array.from({length: 100}, (_, i) => {
+        const x = Math.floor(i / 5) * 9;
+        const y = (4 - i % 5) * 9;
+        return `<rect x="${x}" y="${y}" width="6.5" height="6.5" rx="1" fill="${i < ratio ? "#06d6a0" : "#37606d"}"/>`;
+      });
+      return `<div class="share-panel">
+        <div><span class="share-label">Expected share of value</span><strong class="share-value">${ratio}%</strong></div>
+        <svg class="share-matrix" viewBox="0 0 178 44" aria-hidden="true">${cells.join("")}</svg></div>`;
+    }
+
+    function dashboard(data) {
+      return `<div class="dashboard-grid">
+        <section class="signal-panel tasks-panel">
+          <header class="panel-heading"><h2>Follow-ups</h2><span class="pending-count">${data.tasks.length} pending</span></header>
+          ${Mockup.followups(data)}
+        </section>
+        <section class="signal-panel pipeline-panel">
+          <header class="panel-heading"><h2>Open pipeline</h2>
+            <a class="panel-link" href="#pipeline">View board ${Mockup.icon("arrow-up-right", 15)}</a></header>
+          <div class="metrics-main">${Mockup.metrics(data)}</div>${sharePanel(data)}
+        </section>
+        <section class="signal-panel chart-panel">
+          <header class="panel-heading"><h2>Monthly wins</h2><span class="chart-note">By actual close month</span></header>
+          ${Mockup.charts(data)}
+        </section>
+        <section class="signal-panel funnel-panel">
+          <header class="panel-heading"><h2>Sales funnel</h2></header>
+          ${Mockup.funnel(data)}
+          <p class="chart-note">Value of deals that reached each stage.</p>
+        </section>
+        <section class="signal-panel activity-panel">
+          <header class="panel-heading"><h2>Recent activity</h2></header>
+          ${Mockup.activity(data)}
+        </section>
+      </div>`;
+    }
+
+    function pipeline(data) {
+      return `<section class="pipeline-overview" aria-label="Open pipeline summary">
+        ${Mockup.metrics(data)}
+        <div class="mix-panel"><h2>Open value by stage</h2>${Mockup.distribution(data)}</div>
+      </section>${Mockup.board(data)}`;
+    }
+
+    function render(view, data) {
+      const onDashboard = view === "dashboard";
+      const title = onDashboard ? "Dashboard" : "Pipeline";
+      const headerAction = onDashboard
+        ? `<time class="signal-date" datetime="2026-12-07">${Mockup.icon("calendar", 16)} Mon, 07 Dec 2026</time>`
+        : `<button class="header-add" data-add="New">${Mockup.icon("plus", 16)} Add deal</button>`;
+      document.title = `${title} · Accountable / Signal`;
+      document.getElementById("app").innerHTML = `<div class="signal-shell">
+        <aside class="signal-rail"><div class="rail-inner">
+          ${logo}<nav class="signal-nav" aria-label="Main navigation">${Mockup.nav(view)}</nav>${recentRecords(data)}
+        </div></aside>
+        <main class="signal-main">
+          <header class="signal-header"><h1>${title}</h1>${headerAction}</header>
+          ${onDashboard ? dashboard(data) : pipeline(data)}
+        </main></div>`;
+    }
+    Mockup.mount(render);
+  </script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0f4f5">
+  <title>Daybook · Accountable</title>
+  <link rel="stylesheet" href="assets/base.css">
+  <style>
+    body { margin: 0; font-family: "Instrument Sans", sans-serif; color: #073b4c; background: #f0f4f5; }
+    .daybook { --ink: #073b4c; --muted: #4d6b72; --mono: "JetBrains Mono", monospace; display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 100vh; }
+    .db-side { background: #fff; }
+    .db-side-inner { position: sticky; top: 0; height: 100vh; min-height: 590px; display: flex; flex-direction: column; padding: 34px 18px 24px; }
+    .db-brand { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 23px; font-weight: 700; letter-spacing: -1.3px; text-decoration: none; }
+    .db-brand svg { width: 36px; height: 36px; flex: none; }
+    .db-nav { display: grid; gap: 5px; margin-top: 57px; }
+    .db-nav .nav-item { display: flex; align-items: center; gap: 13px; padding: 12px 14px; border-radius: 9px; color: #47646c; font-size: 14px; font-weight: 550; text-decoration: none; }
+    .db-nav .nav-item:hover { background: #f0f4f5; }
+    .db-nav .nav-item.active { background: #e1f8ee; color: #073b4c; font-weight: 690; }
+    .db-nav .nav-item.active::after { content: ""; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: #168364; }
+    .db-cal { margin-top: auto; padding: 18px 10px 4px; }
+    .db-cal h2 { margin: 0 0 13px; display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 650; letter-spacing: -.35px; }
+    .db-cal h2 span { font: 10px var(--mono); color: var(--muted); }
+    .db-days { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px 0; text-align: center; }
+    .db-days span, .db-days time { position: relative; display: grid; place-items: center; aspect-ratio: 1; font: 10px var(--mono); font-variant-numeric: tabular-nums; }
+    .db-days span { color: var(--muted); font-size: 9px; }
+    .db-days time[aria-current] { background: #073b4c; color: #fff; border-radius: 6px; }
+    .db-days time.scheduled::after { content: ""; position: absolute; bottom: 1px; width: 3px; height: 3px; border-radius: 50%; background: #168260; }
+    .db-days time[aria-current].scheduled::after { background: #06d6a0; }
+    .db-cal-key { margin: 12px 0 0; font-size: 10px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+    .db-cal-key::before { content: ""; display: inline-block; width: 5px; height: 5px; background: #168260; border-radius: 50%; }
+    .db-main { min-width: 0; width: 100%; max-width: 1730px; margin: 0 auto; padding: 35px clamp(25px, 2.8vw, 54px) 44px; }
+    .db-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 29px; }
+    .db-dateline { margin: 0 0 7px 2px; display: flex; align-items: center; gap: 8px; color: #47656c; font-size: 13px; font-weight: 540; }
+    .db-dateline svg { width: 15px; height: 15px; }
+    .db-dateline time { white-space: nowrap; }
+    .db-dateline .db-num { font-family: var(--mono); font-size: .9em; }
+    .db-header h1 { margin: 0; font-weight: 570; font-size: clamp(46px, 3.95vw, 67px); line-height: .99; letter-spacing: -.072em; }
+    .db-view-link { margin-bottom: 2px; background: #06d6a0; color: #073b4c; border-radius: 9px; padding: 12px 15px; display: inline-flex; align-items: center; gap: 12px; text-decoration: none; font-size: 13px; font-weight: 680; }
+    .db-view-link:hover { background: #23deac; }
+    .db-view-link svg { width: 16px; height: 16px; }
+    .db-top, .db-lower { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(315px, 1fr); gap: 19px; }
+    .db-lower { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    .db-paper { min-width: 0; background: #fff; border-radius: 18px; padding: 23px 25px; }
+    .db-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+    .db-title h2,.db-paper > h2 { margin: 0; font-size: clamp(23px,1.7vw,30px); line-height: 1.12; letter-spacing: -.055em; font-weight: 620; }
+    .db-counter { flex: none; color: var(--muted); font-size: 12px; }
+    .db-counter b { font-family: var(--mono); color: var(--ink); font-weight: 500; }
+    .db-agenda .task-group { margin: 0; padding: 0; }
+    .db-agenda .task-group + .task-group { margin-top: 11px; }
+    .db-agenda .group-label { margin: 0; min-height: 23px; display: flex; width: fit-content; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; background: #eef2f3; color: #344f58; font-size: 11px; font-weight: 650; }
+    .db-agenda .overdue .group-label { background: #ef476f; color: #fff; }
+    .db-agenda .today .group-label { background: #ffc145; color: #073b4c; }
+    .db-agenda .group-count { background: transparent; color: inherit; font: 10px var(--mono); padding: 0; min-width: auto; }
+    .db-agenda .task-row { display: grid; grid-template-columns: minmax(55px, 65px) 1fr auto; align-items: center; column-gap: 12px; min-height: 45px; padding: 7px 0; margin: 0; background: transparent; }
+    .db-agenda .task-row + .task-row { border-top: 1px solid #e9eff0; }
+    .db-agenda .task-copy { min-width: 0; }
+    .db-agenda .task-title { font-weight: 610; font-size: 14px; line-height: 1.25; letter-spacing: -.016em; }
+    .db-agenda .task-record { color: #47646c; font-size: 12px; line-height: 1.4; }
+    .db-agenda .task-date { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+    .db-agenda .task-done { display: inline-flex; justify-content: center; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #d9e5e5; background: #fff; border-radius: 5px; color: #35565e; font-size: 11px; font-weight: 550; white-space: nowrap; }
+    .db-agenda .task-done:hover { background: #e1f8ee; }
+    .db-summary { padding: 24px 26px; display: flex; flex-direction: column; }
+    .db-summary .db-title { margin-bottom: 17px; }
+    .db-metrics { display: grid; gap: 12px; }
+    .db-metrics .metric { min-width: 0; margin: 0; padding: 0; background: transparent; }
+    .db-metrics .metric-label { display: block; font-size: 12px; font-weight: 540; color: var(--muted); }
+    .db-metrics .metric-value { display: block; margin: 3px 0; font: 500 clamp(24px,2.17vw,40px)/1.06 var(--mono); letter-spacing: -.078em; color: var(--ink); }
+    .db-metrics .metric-note { display: block; font-size: 11px; line-height: 1.3; color: var(--muted); }
+    .db-summary .metric:nth-child(2) { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 9px 11px; border-radius: 7px; background: #e6f8f0; align-items: center; }
+    .db-summary .metric:nth-child(2) .metric-label { color: #165646; font-size: 12px; font-weight: 620; }
+    .db-summary .metric:nth-child(2) .metric-value { grid-row: span 2; font-size: clamp(16px,1.13vw,23px); letter-spacing: -.04em; }
+    .db-summary .metric:nth-child(2) .metric-note { font-size: 10px; }
+    .db-lot { margin: auto 0 0; padding-top: 16px; }
+    .db-lot figcaption { color: var(--muted); font-weight: 600; font-size: 12px; margin-bottom: 6px; }
+    .db-lot .db-empty { color: var(--muted); font-size: 12px; }
+    .db-lot svg { display: block; width: 100%; height: 74px; overflow: visible; }
+    .db-lot-labels { display: grid; grid-template-columns: repeat(4,1fr); text-align: center; }
+    .db-lot-labels span { padding-top: 4px; color: #3f6069; font-size: 10px; }
+    .db-lot-labels b { display: block; margin-top: 2px; font: 500 11px var(--mono); color: var(--ink); }
+    .db-performance { margin: 19px 0; }
+    .db-section-note { font-size: 12px; color: var(--muted); }
+    .db-lower .db-title { margin-bottom: 21px; }
+    .db-lower .funnel-row { margin: 10px 0; }
+    .db-lower .funnel-bar,.db-lower .funnel-track { border-radius: 3px; }
+    .db-lower .activity-row { align-items: start; }
+    .db-board-overview { display: flex; align-items: center; justify-content: space-between; gap: 26px; margin-bottom: 24px; padding: 20px 26px; }
+    .db-board-overview .db-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); flex: 1; gap: 28px; }
+    .db-board-overview .metric:nth-child(2) .metric-value { color: #15644e; }
+    .db-board-overview .db-lot { flex: .8; max-width: 410px; padding: 0; margin: 0; }
+    .db-board-overview .db-lot figcaption { font-size: 11px; margin: 0; }
+    .db-board-overview .db-lot svg { height: 48px; }
+    .db-board-overview .db-lot-labels span { font-size: 10px; }
+    .db-board-overview .db-lot-labels b { display: inline; margin-left: 4px; font-size: 10px; }
+    .db-main:has(.db-board) { display: flex; flex-direction: column; height: 100vh; min-height: 670px; padding-bottom: 24px; }
+    .db-board-overview, .db-header { flex: none; }
+    .db-board { flex: 1; min-height: 0; }
+    .db-board .board-scroll { height: 100%; overflow-x: auto; padding: 0 0 10px; }
+    .db-board .stage-board { display: grid; grid-template-columns: repeat(6,minmax(190px,1fr)); gap: 14px; height: 100%; }
+    .db-board .stage-column { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; min-height: 0; padding: 0; background: transparent; }
+    .db-board .stage-head { background: transparent; padding: 0 3px; display: flex; align-items: center; justify-content: space-between; }
+    .db-board .stage-name { padding: 6px 11px; border-radius: 20px; background: var(--stage); color: var(--on-stage); font-weight: 670; font-size: 14px; letter-spacing: -.035em; }
+    .db-board .stage-count { color: var(--muted); font: 11px var(--mono); background: transparent; }
+    .db-board .stage-amounts { margin: 0; padding: 14px 5px 15px; gap: 4px; }
+    .db-board .stage-amounts b { font-size: 11px; }
+    .db-board .cards { overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; scrollbar-color: #aebfc2 transparent; align-content: start; gap: 8px; }
+    .db-board .deal-card { background: #fff; border-radius: 9px; padding: 13px; box-shadow: 0 2px 3px #073b4c08; }
+    .db-board .deal-id { font-size: 10px; letter-spacing: .035em; }
+    .db-board .deal-name { margin: 5px 0 3px; font-size: 16px; font-weight: 650; letter-spacing: -.035em; }
+    .db-board .deal-value { margin: 12px 0 7px; font-size: 16px; letter-spacing: -.055em; }
+    .db-board .deal-details { padding-top: 7px; border-top: 1px dotted #c8d6d8; }
+    .db-board .deal-prob { background: transparent; padding: 0; }
+    .db-board .late { color: #fff; background: #ef476f; }
+    .db-board .add-deal { width: fit-content; justify-self: start; margin: 12px 0 0 3px; padding: 7px 10px; border-radius: 6px; background: #06d6a0; color: #073b4c; font-size: 12px; }
+    .db-board .add-deal:hover { background: #25dfa9; }
+    @media (min-width: 1670px) { .db-top { grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); } }
+    @media (max-width: 1220px) {
+      .daybook { grid-template-columns: 178px minmax(0,1fr); }
+      .db-side-inner { padding: 30px 11px 20px; }
+      .db-brand { font-size: 21px; gap: 5px; }
+      .db-nav { margin-top: 50px; }
+      .db-main { padding: 30px 22px; }
+      .db-top { grid-template-columns: minmax(0,1.4fr) minmax(270px,.9fr); gap: 13px; }
+      .db-paper { padding: 18px; }
+      .db-agenda .task-row { grid-template-columns: 48px minmax(0,1fr) auto; gap: 7px; }
+      .db-agenda .task-done { padding: 4px 6px; }
+      .db-board-overview { gap: 15px; }
+      .db-board-overview .db-metrics { gap: 12px; }
+    }
+    @media (max-width: 920px) {
+      .daybook { grid-template-columns: 145px minmax(0,1fr); }
+      .db-brand { font-size: 17px; }
+      .db-brand svg { width: 28px; }
+      .db-nav .nav-item { padding: 10px 7px; gap: 6px; font-size: 12px; }
+      .db-cal { padding: 6px 0; }
+      .db-main { padding: 25px 14px; }
+      .db-top { grid-template-columns: minmax(0,1.3fr) minmax(215px,.9fr); }
+      .db-summary .metric:nth-child(2) { display: block; }
+      .db-lower { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="assets/mockup.js"></script>
+  <script>
+    const mark = `<svg viewBox="0 0 38 38" aria-hidden="true">
+      <rect x="1" y="1" width="36" height="36" rx="10" fill="#06d6a0"/>
+      <path fill="#073b4c" d="M7 27 16 10h6l-9 17zm12 0 5.3-10 6.4 10z"/>
+    </svg>`;
+    const arrow = `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const calendarIcon = `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="4.5" width="14" height="13" rx="2.5"/><path d="M6.5 2.5v4m7-4v4M3.5 9h13m-10 3h1m3 0h1"/></g></svg>`;
+
+    function monthCalendar(tasks) {
+      const scheduled = new Set(tasks.map(task => task.date));
+      const days = Array.from({length: 31}, (_, index) => {
+        const number = index + 1;
+        const date = `2026-12-${String(number).padStart(2, '0')}`;
+        return `<time datetime="${date}" class="${scheduled.has(date) ? 'scheduled' : ''}" ${number === 7 ? 'aria-current="date"' : ''}>${number}</time>`;
+      }).join('');
+      return `<section class="db-cal" aria-label="December follow-up calendar">
+        <h2>December <span>2026</span></h2>
+        <div class="db-days">${['M','T','W','T','F','S','S'].map(day => `<span>${day}</span>`).join('')}<i></i>${days}</div>
+        <p class="db-cal-key">Scheduled follow-up</p>
+      </section>`;
+    }
+
+    function stageShares(data) {
+      if (!data.openTotal) {
+        return '<figure class="db-lot"><figcaption>Share of open value</figcaption><p class="db-empty">Open deals have no value to chart.</p></figure>';
+      }
+      const stages = data.stages.slice(0,4);
+      const largest = Math.max(1, ...stages.map(stage => stage.total));
+      const columns = stages.map((stage, index) => {
+        const x = 100 * index + 14;
+        const height = stage.total / largest * 62;
+        const top = 71 - height;
+        return `<g><title>${stage.name}: USD ${stage.total.toLocaleString('en-US')}</title>
+          <rect x="${x}" y="${top}" width="72" height="${height}" fill="${stage.color}"/>
+          <rect x="${x}" y="${top}" width="72" height="${height}" fill="url(#db-hatch)"/>
+        </g>`;
+      }).join('');
+      const labels = stages.map(stage => `<span>${stage.name}<b>${Math.round(stage.total / data.openTotal * 100)}%</b></span>`).join('');
+      return `<figure class="db-lot"><figcaption>Share of open value</figcaption>
+        <svg viewBox="0 0 400 72" preserveAspectRatio="none" aria-hidden="true">
+          <defs><pattern id="db-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 2 2-2M0 8 8 0m-2 10 4-4" fill="none" stroke="#073b4c" stroke-opacity=".23" stroke-width="1"/></pattern></defs>
+          <path d="M0 12H400M0 32H400M0 52H400" fill="none" stroke="#d8e3e4" stroke-dasharray="2 4"/>
+          ${columns}<path d="M0 71.5h400" stroke="#afc0c3" fill="none"/>
+        </svg><div class="db-lot-labels">${labels}</div>
+      </figure>`;
+    }
+
+    function dashboard(data) {
+      return `<div class="db-top">
+        <section class="db-paper db-agenda">
+          <div class="db-title"><h2>Follow-ups</h2><span class="db-counter"><b>${data.tasks.length}</b> remaining</span></div>
+          ${Mockup.followups(data)}
+        </section>
+        <section class="db-paper db-summary">
+          <div class="db-title"><h2>Open pipeline</h2></div>
+          <div class="db-metrics">${Mockup.metrics(data)}</div>${stageShares(data)}
+        </section>
+      </div>
+      <section class="db-paper db-performance">
+        <div class="db-title"><h2>Won revenue</h2><span class="db-section-note">By actual close month</span></div>${Mockup.charts(data)}
+      </section>
+      <div class="db-lower">
+        <section class="db-paper"><div class="db-title"><h2>Sales funnel</h2><span class="db-section-note">Value reaching each stage</span></div>${Mockup.funnel(data)}</section>
+        <section class="db-paper"><div class="db-title"><h2>Recent activity</h2></div>${Mockup.activity(data)}</section>
+      </div>`;
+    }
+
+    function pipeline(data) {
+      return `<section class="db-paper db-board-overview" aria-label="Open pipeline summary">
+        <div class="db-metrics">${Mockup.metrics(data)}</div>${stageShares(data)}
+      </section>
+      <section class="db-board" aria-label="Deals by stage">${Mockup.board(data)}</section>`;
+    }
+
+    function render(view, data) {
+      const onBoard = view === 'pipeline';
+      const pageTitle = onBoard ? 'Pipeline' : 'Dashboard';
+      document.title = `${pageTitle} · Daybook · Accountable`;
+      document.getElementById('app').innerHTML = `<div class="daybook">
+        <aside class="db-side"><div class="db-side-inner">
+          <a class="db-brand" href="#dashboard">${mark}Accountable</a>
+          <nav class="db-nav" aria-label="Main navigation">${Mockup.nav(view)}</nav>
+          ${monthCalendar(data.tasks)}
+        </div></aside>
+        <main class="db-main">
+          <header class="db-header">
+            <div><p class="db-dateline">${calendarIcon}<time datetime="2026-12-07">Monday, December <span class="db-num">7</span></time></p><h1>${pageTitle}</h1></div>
+            <a class="db-view-link" href="${onBoard ? '#dashboard' : '#pipeline'}">View ${onBoard ? 'dashboard' : 'pipeline'}${arrow}</a>
+          </header>
+          ${onBoard ? pipeline(data) : dashboard(data)}
+        </main>
+      </div>`;
+    }
+
+    Mockup.mount(render);
+  </script>
+</body>
+</html>
