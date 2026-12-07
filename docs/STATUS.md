@@ -2,6 +2,8 @@ The sales CRM is built and Stage 6 is complete. The [product specification](spec
 
 During the documentation reorganization, the final `npm test` run passed 1,367 of 1,368 tests. The [network isolation check](../e2e/security.spec.ts) failed on both runs. A TCP connection to the web port succeeded on this Mac's tunnel interface (`utun6`, `198.18.0.1`). The test servers themselves were listening on `127.0.0.1`. Reachability from another computer remains unverified.
 
+The agent guide links to the [project standards](STANDARDS.md), and reviewers check every change against them.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.

@@ -11,6 +11,7 @@ When a change affects product behavior, update `docs/spec.md` to describe the re
 ## Project references
 
 - [Technology stack](docs/TECH_STACK.md)
+- [Project standards](docs/STANDARDS.md)
 - [Brand guide for UI work](.claude/skills/brand/SKILL.md)
 - [Local setup and project status](docs/STATUS.md)
 - [Review policy](docs/REVIEW.md)

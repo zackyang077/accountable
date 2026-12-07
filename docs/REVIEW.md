@@ -10,6 +10,7 @@ Make a separate pass over every change for each of these:
 - **Security:** no secrets or personal data are exposed, and nobody can do what they shouldn't.
 - **Matches the spec and plan.** Check for missing or extra behavior against [the product specification](spec.md) and the current branch's `docs/changes/<branch name>/plan.md`.
   Flag code that implements behavior `docs/spec.md` does not describe.
+- Check the change against the [project standards](STANDARDS.md).
 
 ## Important
 
