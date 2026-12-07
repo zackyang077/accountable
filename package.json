@@ -1,0 +1,16 @@
+{
+  "name": "accountable",
+  "private": true,
+  "workspaces": ["frontend"],
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "seed": "uv run --no-sync python -m backend.seed",
+    "test": "node scripts/test.mjs",
+    "test:backend": "uv run --no-sync python -m pytest",
+    "test:frontend": "npm run test --workspace frontend",
+    "test:e2e": "playwright test",
+    "build": "npm run build --workspace frontend"
+  },
+  "devDependencies": {"@playwright/test": "^1.56.1"}
+}

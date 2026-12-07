@@ -61,6 +61,9 @@ Drop a card before, between or after other cards, or into an empty column. A man
 
 ## Visual design
 
+The selected mockup is [Daybook](mockups/daybook.html). Follow its sidebar calendar,
+Dashboard and Pipeline layouts, including the compact stage labels on the board.
+
 Use the light desktop layout from the Accountable brand guide. Set the page on pale gray `#F0F4F5` with white rounded panels, clear space between them and Midnight `#073B4C` text. Keep panel edges clear and omit top-of-page rules. Use Instrument Sans for headings and body, JetBrains Mono for numbers and identifiers, including card amounts and IDs, and reserve Instrument Serif for a tagline or quotation. Bundle fonts locally.
 
 At laptop widths, give follow-ups the wider left panel and place the two open pipeline figures together on the right. Below them, pair the monthly charts so their month labels line up, then show the stage funnel and recent activity. On the board, keep cards wide enough to read their names and amounts. Let the columns scroll horizontally when needed.

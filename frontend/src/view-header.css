@@ -1,0 +1,5 @@
+.view-date {display:flex; align-items:center; gap:8px; margin:0 0 7px 2px; color:#47656c; font-size:13px; font-weight:540; line-height:normal}
+.view-date time {font-family:inherit}
+.view-date .mono {font-size:.9em}
+.view-link {display:inline-flex; align-items:center; gap:12px; margin-bottom:2px; padding:12px 15px; border-radius:9px; background:var(--green); color:var(--ink); text-decoration:none; font-size:13px; font-weight:680; line-height:normal}
+.view-link:hover {background:#23deac}

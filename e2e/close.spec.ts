@@ -1,0 +1,43 @@
+import { test, expect, section, dialog, row, save, addDeal } from './app';
+import { clearDeals } from './deal-fixtures';
+
+test('a November forecast won in December stays in December when January negotiations start', async ({ app, page, request }) => {
+  const org = await clearDeals(request, app.api);
+  const first = 'November office fit-out';
+  await app.clock('2026-11-15T11:00:00');
+  await page.goto(app.url);
+  await section(page, 'Deals');
+  await page.getByRole('button', { name: 'Add deal' }).click();
+  await addDeal(page, first, org.name, '10000', '2026-11-30', 'Qualified');
+  await section(page, 'Dashboard');
+  await expect(page.getByText(/USD\s*10,000(?:\.00)?$/).first()).toBeVisible();
+  await expect(page.getByText(/USD\s*2,500(?:\.00)?$/).first()).toBeVisible();
+  await app.clock('2026-12-07T10:00:00');
+  await page.reload();
+  await section(page, 'Deals');
+  await row(page, first).getByRole('button', { name: 'Edit' }).click();
+  await dialog(page).getByRole('combobox', { name: 'Stage', exact: true }).selectOption({ label: 'Won' });
+  await save(page);
+  await row(page, first).getByRole('link', { name: first }).click();
+  const details = page.getByRole('main');
+  await expect(details).toContainText(/Nov(?:ember)?\s+30,?\s+2026|2026-11-30/);
+  await expect(details).toContainText(/Dec(?:ember)?\s+0?7,?\s+2026|2026-12-07/);
+  await section(page, 'Dashboard');
+  const monthly = page.getByRole('table', { name: /monthly/i });
+  const december = monthly.getByRole('row').filter({ hasText: /Dec(?:ember)?[\s,]+2026|2026-12/i });
+  await expect(december).toContainText(/USD\s*10,000/);
+  await expect(december.getByRole('cell', { name: '1', exact: true })).toHaveCount(1);
+  const totals = page.getByRole('region', { name: /open pipeline/i });
+  await expect(totals.getByText(/USD\s*0(?:\.00)?$/)).toHaveCount(2);
+
+  await app.clock('2027-01-06T11:00:00');
+  await page.reload();
+  await section(page, 'Deals');
+  await page.getByRole('button', { name: 'Add deal' }).click();
+  await addDeal(page, 'January renewal', org.name, '12000', '2027-01-31', 'Negotiation');
+  await section(page, 'Dashboard');
+  await expect(december).toContainText(/USD\s*10,000/);
+  await expect(december.getByRole('cell', { name: '1', exact: true })).toHaveCount(1);
+  await expect(totals).toContainText(/USD\s*12,000/);
+  await expect(totals).toContainText(/USD\s*9,000/);
+});
