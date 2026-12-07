@@ -6,6 +6,8 @@ The agent guide links to the [project standards](STANDARDS.md), and reviewers ch
 
 The `harness` branch adds `npm run check`, `npm run check:quick` and `npm run format`. The test suite now has 764 backend unit tests, 401 frontend and script unit tests, 212 browser tests and 7 speed tests. The [change plan](changes/harness/plan.md) records the scope of the checks.
 
+On every branch push, the GitHub Actions `check` job scans the full Git history with Gitleaks before installing Node and uv. It then runs `npm run check` with the Ubuntu runner's Google Chrome. If the check fails after Playwright has produced reports, the `playwright-report` artifact contains the available HTML reports under `main/` and `speed/`.
+
 The tunnel accepted a TCP handshake even when a disposable loopback-only server received no request. The isolation test now checks the operating system's socket bindings and probes both HTTP servers on every non-loopback IPv4 and IPv6 address. On this Mac it detected deliberately exposed wildcard listeners and confirmed that Vite and Uvicorn bound only to loopback.
 
 ## Build progress

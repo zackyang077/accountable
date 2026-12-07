@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineConfig } from "@playwright/test";
+import { defineConfig, type ReporterDescription } from "@playwright/test";
 
 import { READY } from "./scripts/test-plan.mjs";
 
@@ -18,6 +18,14 @@ if (!fromData.startsWith("..") && !path.isAbsolute(fromData)) {
   throw new Error(`Refusing to run against ${database}: that's where real data lives.`);
 }
 
+const jsonReport = process.env.ACCOUNTABLE_E2E_REPORT;
+const reporters: ReporterDescription[] = [["list"], ["json", { outputFile: jsonReport }]];
+if (process.env.CI && jsonReport) {
+  // The test runner starts main and speed separately. Keep both reports for the CI artifact.
+  const suite = path.basename(jsonReport, ".json");
+  reporters.push(["html", { outputFolder: path.join(root, "playwright-report", suite), open: "never" }]);
+}
+
 export default defineConfig({
   testDir: "e2e",
   testMatch: "*.spec.ts",
@@ -26,7 +34,7 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   timeout: 30_000,
-  reporter: [["list"], ["json", { outputFile: process.env.ACCOUNTABLE_E2E_REPORT }]],
+  reporter: reporters,
   outputDir: path.join(path.dirname(database), "playwright-results"),
   projects: [
     { name: "main", testIgnore: "stress.spec.ts" },
